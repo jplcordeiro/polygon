@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Download, Plus, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, FileUp, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   diaDaSemana,
@@ -29,6 +29,7 @@ import { escalaDoMes } from "../lib/escala";
 import type { Publicador, Saida, Territorio } from "../lib/types";
 import { TerritorioGlyph } from "./TerritorioGlyph";
 import { SaidaForm } from "./SaidaForm";
+import { ImportarEscala } from "./ImportarEscala";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -89,6 +90,7 @@ export function Calendario() {
   const [editando, setEditando] = useState<Saida | "nova" | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [gerando, setGerando] = useState(false);
+  const [importando, setImportando] = useState(false);
 
   const grade = gradeDoMes(mes);
 
@@ -316,6 +318,12 @@ export function Calendario() {
             <Download aria-hidden="true" />
             {gerando ? "Gerando…" : "Baixar PDF"}
           </Button>
+          {admin && (
+            <Button size="sm" variant="outline" onClick={() => setImportando(true)}>
+              <FileUp aria-hidden="true" />
+              Importar escala
+            </Button>
+          )}
           <div className="flex items-center rounded-lg border border-line bg-white">
             <Button
               variant="ghost"
@@ -721,6 +729,18 @@ export function Calendario() {
           )}
         </SheetContent>
       </Sheet>
+
+      {admin && (
+        <ImportarEscala
+          aberto={importando}
+          mes={mes}
+          publicadores={publicadores}
+          territorios={territorios}
+          existentes={saidas}
+          onFechar={() => setImportando(false)}
+          onImportado={carregar}
+        />
+      )}
     </div>
   );
 }
