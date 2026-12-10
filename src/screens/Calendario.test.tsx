@@ -257,6 +257,7 @@ describe("usuário comum", () => {
       expect(screen.getAllByText("Gruta da Ilha").length).toBeGreaterThan(0),
     );
     expect(screen.queryByRole("button", { name: /adicionar saída/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Importar escala/ })).not.toBeInTheDocument();
     expect(screen.getByDisplayValue("Todos os domingos temos duas saídas.")).toHaveAttribute(
       "readonly",
     );
@@ -293,5 +294,13 @@ describe("minhas saídas", () => {
     );
     await waitFor(() => expect(screen.getAllByText("Gruta da Ilha").length).toBeGreaterThan(0));
     expect(screen.queryByText("você dirige")).not.toBeInTheDocument();
+  });
+});
+
+describe("importar escala", () => {
+  it("admin abre o painel de importação pelo cabeçalho", async () => {
+    montar();
+    fireEvent.click(await screen.findByRole("button", { name: /Importar escala/ }));
+    expect(await screen.findByLabelText("Arquivo da escala")).toBeInTheDocument();
   });
 });
