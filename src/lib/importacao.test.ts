@@ -1,5 +1,7 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
+  ErroImportacao,
+  lerEscala,
   associarDirigente,
   associarLinhas,
   associarTerritorios,
@@ -9,7 +11,8 @@ import {
 } from "./importacao";
 import type { Publicador, Saida, Territorio } from "./types";
 
-vi.mock("./supabase", () => ({ supabase: { functions: { invoke: vi.fn() } } }));
+const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock("./supabase", () => ({ supabase: { functions: { invoke } } }));
 
 const pub = (id: string, nome: string): Publicador => ({
   id,
@@ -229,5 +232,54 @@ describe("associarLinhas", () => {
     const dia8 = r.filter((l) => l.data === "2026-09-08").map((l) => l.periodo);
     expect(dia8).toEqual(["manha", "tarde"]);
     expect(r[0].data).toBe("2026-09-01");
+  });
+});
+
+describe("lerEscala", () => {
+  beforeEach(() => invoke.mockReset());
+
+  const pdf = (conteudo: BlobPart, tamanho?: number) =>
+    new File([tamanho ? new Uint8Array(tamanho) : conteudo], "escala.pdf", {
+      type: "application/pdf",
+    });
+
+  it("recusa PDF acima de 10 MB sem chamar a função", async () => {
+    const erro = await lerEscala(pdf("", 11 * 1024 * 1024), setembro).catch((e) => e);
+    expect(erro).toBeInstanceOf(ErroImportacao);
+    expect(erro.message).toContain("10 MB");
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it("recusa arquivo que não é imagem nem PDF", async () => {
+    const txt = new File(["oi"], "escala.txt", { type: "text/plain" });
+    const erro = await lerEscala(txt, setembro).catch((e) => e);
+    expect(erro).toBeInstanceOf(ErroImportacao);
+    expect(erro.message).toBe("Envie uma imagem ou um PDF.");
+  });
+
+  it("envia o PDF em base64 com o mês e devolve a leitura", async () => {
+    const resposta: LeituraEscala = { mesLido: null, linhas: [linha()] };
+    invoke.mockResolvedValue({ data: resposta, error: null });
+    await expect(lerEscala(pdf("%PDF-1"), setembro)).resolves.toEqual(resposta);
+    expect(invoke).toHaveBeenCalledWith("ler-escala", {
+      body: { arquivo: btoa("%PDF-1"), tipo: "application/pdf", ano: 2026, mes: 9 },
+    });
+  });
+
+  it("usa a mensagem de erro que a função devolve", async () => {
+    invoke.mockResolvedValue({
+      data: null,
+      error: { context: new Response(JSON.stringify({ erro: "Só administradores." })) },
+    });
+    const erro = await lerEscala(pdf("%PDF-1"), setembro).catch((e) => e);
+    expect(erro).toBeInstanceOf(ErroImportacao);
+    expect(erro.message).toBe("Só administradores.");
+  });
+
+  it("sem mensagem da função, usa uma mensagem genérica", async () => {
+    invoke.mockResolvedValue({ data: null, error: new Error("Failed to fetch") });
+    const erro = await lerEscala(pdf("%PDF-1"), setembro).catch((e) => e);
+    expect(erro).toBeInstanceOf(ErroImportacao);
+    expect(erro.message).toBe("Não foi possível ler a escala. Tente novamente.");
   });
 });

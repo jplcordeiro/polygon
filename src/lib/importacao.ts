@@ -1,3 +1,4 @@
+import { supabase } from "./supabase";
 import { iso, mesmoMes, type Mes } from "./saidas";
 import type { Periodo, Publicador, Saida, Territorio } from "./types";
 
@@ -190,4 +191,78 @@ export function associarLinhas(
   return linhas.sort(
     (a, b) => a.data.localeCompare(b.data) || ORDEM[a.periodo] - ORDEM[b.periodo],
   );
+}
+
+export class ErroImportacao extends Error {}
+
+type TipoArquivo = "image/jpeg" | "image/png" | "application/pdf";
+
+const LIMITE_PDF = 10 * 1024 * 1024;
+const LADO_MAXIMO = 2000;
+const QUALIDADE_JPEG = 0.85;
+
+function base64(bytes: ArrayBuffer): string {
+  const u8 = new Uint8Array(bytes);
+  let binario = "";
+  for (let i = 0; i < u8.length; i += 0x8000) {
+    binario += String.fromCharCode(...u8.subarray(i, i + 0x8000));
+  }
+  return btoa(binario);
+}
+
+async function reduzirImagem(arquivo: File): Promise<Blob> {
+  const bitmap = await createImageBitmap(arquivo);
+  const escala = Math.min(1, LADO_MAXIMO / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * escala);
+  canvas.height = Math.round(bitmap.height * escala);
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return new Promise((resolve, reject) =>
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new ErroImportacao("Não foi possível abrir a imagem."))),
+      "image/jpeg",
+      QUALIDADE_JPEG,
+    ),
+  );
+}
+
+export async function prepararArquivo(
+  arquivo: File,
+): Promise<{ arquivo: string; tipo: TipoArquivo }> {
+  if (arquivo.type === "application/pdf") {
+    if (arquivo.size > LIMITE_PDF) {
+      throw new ErroImportacao("O PDF passa de 10 MB. Envie um arquivo menor.");
+    }
+    return { arquivo: base64(await arquivo.arrayBuffer()), tipo: "application/pdf" };
+  }
+  if (arquivo.type.startsWith("image/")) {
+    const reduzida = await reduzirImagem(arquivo);
+    return { arquivo: base64(await reduzida.arrayBuffer()), tipo: "image/jpeg" };
+  }
+  throw new ErroImportacao("Envie uma imagem ou um PDF.");
+}
+
+const ERRO_GENERICO = "Não foi possível ler a escala. Tente novamente.";
+
+async function mensagemDoErro(erro: unknown): Promise<string> {
+  const contexto = (erro as { context?: unknown } | null)?.context;
+  if (contexto instanceof Response) {
+    try {
+      const corpo = (await contexto.json()) as { erro?: unknown };
+      if (typeof corpo.erro === "string") return corpo.erro;
+    } catch {
+      return ERRO_GENERICO;
+    }
+  }
+  return ERRO_GENERICO;
+}
+
+export async function lerEscala(arquivo: File, mes: Mes): Promise<LeituraEscala> {
+  const preparado = await prepararArquivo(arquivo);
+  const { data, error } = await supabase.functions.invoke<LeituraEscala>("ler-escala", {
+    body: { ...preparado, ano: mes.ano, mes: mes.mes },
+  });
+  if (error || !data) throw new ErroImportacao(await mensagemDoErro(error));
+  return data;
 }
