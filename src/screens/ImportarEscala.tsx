@@ -163,6 +163,7 @@ export function ImportarEscala({
   const [etapa, setEtapa] = useState<Etapa>("escolher");
   const [linhas, setLinhas] = useState<Linha[]>([]);
   const [mesLido, setMesLido] = useState<string | null>(null);
+  const [tentativa, setTentativa] = useState(0);
 
   const ocupado = etapa === "lendo" || etapa === "gravando";
   const marcadas = linhas.filter((l) => l.marcada);
@@ -201,6 +202,7 @@ export function ImportarEscala({
           ? erro.message
           : "Não foi possível ler a escala. Tente novamente.",
       );
+      setTentativa((t) => t + 1);
       setEtapa("escolher");
     }
   }
@@ -290,6 +292,7 @@ export function ImportarEscala({
         {(etapa === "escolher" || etapa === "lendo") && (
           <div className="grid gap-3 p-4">
             <Input
+              key={tentativa}
               type="file"
               accept="image/*,application/pdf"
               aria-label="Arquivo da escala"

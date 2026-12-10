@@ -199,6 +199,17 @@ describe("ImportarEscala", () => {
     expect(screen.getByLabelText("Arquivo da escala")).toBeEnabled();
   });
 
+  it("depois de um erro, o campo de arquivo é novo para aceitar o mesmo arquivo de novo", async () => {
+    const { ErroImportacao } = await import("../lib/importacao");
+    lerEscala.mockRejectedValue(new ErroImportacao("Tente outra foto."));
+    montar();
+    const antes = screen.getByLabelText("Arquivo da escala");
+    escolherArquivo();
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByLabelText("Arquivo da escala")).toBeEnabled());
+    expect(screen.getByLabelText("Arquivo da escala")).not.toBe(antes);
+  });
+
   it("avisa quando a tabela declara outro mês", async () => {
     await conferir({ ...leituraPadrao, mesLido: "Outubro 2026" });
     expect(screen.getByText(/Outubro 2026/)).toBeInTheDocument();
