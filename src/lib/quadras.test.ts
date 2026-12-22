@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   listMarcas,
   listParadas,
@@ -27,6 +27,14 @@ const linhas: Record<string, unknown[]> = {
 const selects: string[] = [];
 const escritas: { tabela: string; op: string; filtros: [string, string, unknown][]; valor?: unknown }[] = [];
 const faixas: Record<string, [number, number][]> = {};
+const ordens: Record<string, string[]> = {};
+let insertFalha = false;
+let deleteFalha = false;
+
+afterEach(() => {
+  insertFalha = false;
+  deleteFalha = false;
+});
 
 vi.mock("./supabase", async (orig) => {
   const actual = await (orig() as Promise<Record<string, unknown>>);
@@ -40,8 +48,9 @@ vi.mock("./supabase", async (orig) => {
             data: linhas[tabela],
             error: null,
           });
+          ordens[tabela] = [];
           const consulta = {
-            order: () => consulta,
+            order: (coluna: string) => (ordens[tabela].push(coluna), consulta),
             range: (de: number, ate: number) => {
               (faixas[tabela] ??= []).push([de, ate]);
               return resposta;
@@ -53,7 +62,7 @@ vi.mock("./supabase", async (orig) => {
         delete: () => {
           const registro = { tabela, op: "delete", filtros: [] as [string, string, unknown][] };
           escritas.push(registro);
-          const resposta = Promise.resolve({ error: null });
+          const resposta = Promise.resolve({ error: deleteFalha ? new Error("rede") : null });
           const consulta = {
             eq: (col: string, v: unknown) => (registro.filtros.push(["eq", col, v]), consulta),
             in: (col: string, v: unknown) => (registro.filtros.push(["in", col, v]), consulta),
@@ -66,10 +75,14 @@ vi.mock("./supabase", async (orig) => {
           return {
             select: () => ({
               single: () =>
-                Promise.resolve({
-                  data: { ...valor, id: "novo", created_at: "2026-07-12T10:00:00Z" },
-                  error: null,
-                }),
+                Promise.resolve(
+                  insertFalha
+                    ? { data: null, error: new Error("rede") }
+                    : {
+                        data: { ...valor, id: "novo", created_at: "2026-07-12T10:00:00Z" },
+                        error: null,
+                      },
+                ),
             }),
           };
         },
@@ -359,6 +372,15 @@ describe("listParadas", () => {
     );
   });
 
+  it("ordena ponto_parada por uma chave única, para a paginação não pular nem repetir pinos", async () => {
+    linhas.ponto_parada = [];
+    linhas.saida = [];
+
+    await listParadas();
+
+    expect(ordens.ponto_parada).toContain("id");
+  });
+
   it("pagina ponto_parada para não parar no teto de linhas do PostgREST", async () => {
     linhas.ponto_parada = [];
     linhas.saida = [];
@@ -522,7 +544,6 @@ describe("escrita de pinos", () => {
     const nova = await pararEm("s2", "t1", "b", -46, -23, "casa 120", ["p-velho"]);
 
     expect(escritas).toEqual([
-      { tabela: "ponto_parada", op: "delete", filtros: [["in", "id", ["p-velho"]]] },
       {
         tabela: "ponto_parada",
         op: "insert",
@@ -536,8 +557,26 @@ describe("escrita de pinos", () => {
           observacao: "casa 120",
         },
       },
+      { tabela: "ponto_parada", op: "delete", filtros: [["in", "id", ["p-velho"]]] },
     ]);
     expect(nova).toMatchObject({ id: "novo", observacao: "casa 120" });
+  });
+
+  it("pararEm não apaga os pinos antigos quando o novo não foi gravado", async () => {
+    escritas.length = 0;
+    insertFalha = true;
+
+    await expect(pararEm("s2", "t1", "b", -46, -23, null, ["p-velho"])).rejects.toThrow();
+
+    expect(escritas.map((e) => e.op)).toEqual(["insert"]);
+  });
+
+  it("pararEm devolve o pino gravado mesmo se a limpeza dos antigos falhar", async () => {
+    deleteFalha = true;
+
+    const nova = await pararEm("s2", "t1", "b", -46, -23, null, ["p-velho"]);
+
+    expect(nova).toMatchObject({ id: "novo" });
   });
 
   it("pararEm sem nada a substituir não apaga nada", async () => {

@@ -169,8 +169,7 @@ export async function listParadas(): Promise<Parada[]> {
       supabase
         .from("ponto_parada")
         .select("id, territorio_id, quadra_id, saida_id, lng, lat, observacao, created_at")
-        .order("saida_id")
-        .order("quadra_id")
+        .order("id")
         .range(de, ate),
     ),
     supabase.from("saida").select("id, data, local, publicador_id"),
@@ -195,16 +194,13 @@ export async function pararEm(
   observacao: string | null,
   substituir: string[],
 ): Promise<ParadaRow> {
-  if (substituir.length > 0) {
-    const { error } = await supabase.from("ponto_parada").delete().in("id", substituir);
-    if (error) throw error;
-  }
   const { data, error } = await supabase
     .from("ponto_parada")
     .insert({ saida_id, territorio_id, quadra_id, lng, lat, observacao })
     .select()
     .single();
   if (error) throw error;
+  if (substituir.length > 0) await supabase.from("ponto_parada").delete().in("id", substituir);
   return data as ParadaRow;
 }
 
