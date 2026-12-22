@@ -77,6 +77,21 @@ export const TIPO_DOMINGOS: Tipografia = {
   observacao: 17,
 };
 
+const COLUNAS_MEDIDAS = 4;
+
+function tipoDosDomingos(colunas: number): Tipografia {
+  if (colunas <= COLUNAS_MEDIDAS) return TIPO_DOMINGOS;
+  const reduzir = (tamanho: number) =>
+    Math.floor((tamanho * COLUNAS_MEDIDAS * 2) / colunas) / 2;
+  return {
+    ...TIPO_DOMINGOS,
+    local: reduzir(TIPO_DOMINGOS.local),
+    dirigente: reduzir(TIPO_DOMINGOS.dirigente),
+    territorio: reduzir(TIPO_DOMINGOS.territorio),
+    observacao: reduzir(TIPO_DOMINGOS.observacao),
+  };
+}
+
 function cortar(texto: string, letras: number): string {
   return texto.length <= letras ? texto : `${texto.slice(0, letras - 1).trimEnd()}…`;
 }
@@ -153,7 +168,7 @@ export function escalaDosDomingos(
     .map((data) => ({ data, saidas: saidasDoDia(saidas, data).map(converter) }));
   const colunas = Math.max(1, ...doDia.map((d) => d.saidas.length));
   return {
-    ...cabecalho(m, aviso, hoje, TIPO_DOMINGOS),
+    ...cabecalho(m, aviso, hoje, tipoDosDomingos(colunas)),
     colunas,
     domingos: doDia.map(({ data, saidas: doDomingo }) => ({
       data,

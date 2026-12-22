@@ -173,6 +173,7 @@ describe("geração real dos PDFs", () => {
 const DENSIDADES = [
   ["uma saída por dia", () => 1],
   ["domingos com 4", (d: number) => (d === 0 ? 4 : 1)],
+  ["domingos com 6", (d: number) => (d === 0 ? 6 : 1)],
   ["2 saídas todo dia", () => 2],
   ["3 saídas todo dia", () => 3],
 ] as const;
@@ -193,6 +194,16 @@ describe("nenhuma palavra estoura a coluna", () => {
     const e = semana(AGOSTO, () => 3);
     const saidas = e.semanas.flat().flatMap((d) => d.saidas);
     expect(await estouros(saidas, e.tipografia, colunaUtilSemana, ITALICO)).toEqual([]);
+  });
+
+  it.each([5, 6])("nos domingos, com %i saídas lado a lado", async (quantas) => {
+    const { colunaUtilDomingos } = await import("./estilo");
+    const e = domingos(AGOSTO, (d) => (d === 0 ? quantas : 0));
+    expect(e.colunas).toBe(quantas);
+    const saidas = e.domingos.flatMap((d) => d.saidas).filter((s) => s !== null);
+    expect(await estouros(saidas, e.tipografia, colunaUtilDomingos(e.colunas), NORMAL)).toEqual(
+      [],
+    );
   });
 
   it("nos domingos, com 4 saídas lado a lado", async () => {
