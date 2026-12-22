@@ -28,6 +28,9 @@ export default defineConfig(({ mode }) => ({
           "**/Escala*Pdf*.js",
           "**/fontes*.js",
           "**/Rodape*.js",
+          "**/pdf-*.js",
+          "**/pdf.worker*",
+          "**/imagem*.js",
         ],
       },
       manifest: {

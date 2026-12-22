@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Download, FileUp, Plus, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileUp, ImageDown, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   diaDaSemana,
@@ -135,27 +135,24 @@ export function Calendario() {
     }
   }
 
-  async function baixar(qual: "semana" | "domingos", gerar: () => Promise<Blob>) {
+  async function compartilhar(qual: "semana" | "domingos", gerarPdf: () => Promise<Blob>) {
     setGerando(qual);
     try {
-      const blob = await gerar();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `escala-${qual}-${mes.ano}-${String(mes.mes).padStart(2, "0")}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 0);
+      const { pdfParaPng, entregar } = await import("../pdf/imagem");
+      const png = await pdfParaPng(await gerarPdf());
+      const mm = String(mes.mes).padStart(2, "0");
+      await entregar(
+        new File([png], `escala-${qual}-${mes.ano}-${mm}.png`, { type: "image/png" }),
+      );
     } catch {
-      toast.error("Não foi possível gerar o PDF.");
+      toast.error("Não foi possível gerar a imagem.");
     } finally {
       setGerando(null);
     }
   }
 
-  const baixarSemana = () =>
-    baixar("semana", async () => {
+  const imagemDaSemana = () =>
+    compartilhar("semana", async () => {
       const [{ pdf }, { EscalaSemanaPdf }] = await Promise.all([
         import("@react-pdf/renderer"),
         import("../pdf/EscalaSemanaPdf"),
@@ -164,8 +161,8 @@ export function Calendario() {
       return pdf(<EscalaSemanaPdf escala={escala} />).toBlob();
     });
 
-  const baixarDomingos = () =>
-    baixar("domingos", async () => {
+  const imagemDosDomingos = () =>
+    compartilhar("domingos", async () => {
       const [{ pdf }, { EscalaDomingosPdf }] = await Promise.all([
         import("@react-pdf/renderer"),
         import("../pdf/EscalaDomingosPdf"),
@@ -328,13 +325,13 @@ export function Calendario() {
     <div className="mx-auto grid max-w-300 gap-[clamp(16px,3vw,26px)] px-[clamp(12px,3vw,32px)] pt-[clamp(16px,4vw,36px)] pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-4">
         <div className="nao-imprime flex flex-wrap items-center gap-2">
-          <Button size="sm" onClick={baixarSemana} disabled={gerando !== null}>
-            <Download aria-hidden="true" />
-            {gerando === "semana" ? "Gerando…" : "PDF da semana"}
+          <Button size="sm" onClick={imagemDaSemana} disabled={gerando !== null}>
+            <ImageDown aria-hidden="true" />
+            {gerando === "semana" ? "Gerando…" : "Imagem da semana"}
           </Button>
-          <Button size="sm" onClick={baixarDomingos} disabled={gerando !== null}>
-            <Download aria-hidden="true" />
-            {gerando === "domingos" ? "Gerando…" : "PDF dos domingos"}
+          <Button size="sm" onClick={imagemDosDomingos} disabled={gerando !== null}>
+            <ImageDown aria-hidden="true" />
+            {gerando === "domingos" ? "Gerando…" : "Imagem dos domingos"}
           </Button>
           {admin && (
             <Button size="sm" variant="outline" onClick={() => setImportando(true)}>

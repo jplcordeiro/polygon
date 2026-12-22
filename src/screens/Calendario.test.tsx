@@ -71,6 +71,12 @@ vi.mock("../pdf/EscalaSemanaPdf", () => ({
 vi.mock("../pdf/EscalaDomingosPdf", () => ({
   EscalaDomingosPdf: ({ escala }: { escala: unknown }) => ({ escala }),
 }));
+const pdfParaPng = vi.fn();
+const entregar = vi.fn();
+vi.mock("../pdf/imagem", () => ({
+  pdfParaPng: (...a: unknown[]) => pdfParaPng(...a),
+  entregar: (...a: unknown[]) => entregar(...a),
+}));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 function montar() {
@@ -186,43 +192,26 @@ describe("dias de outro mês", () => {
   });
 });
 
-describe("exportar a escala em PDF", () => {
+describe("exportar a escala como imagem", () => {
   beforeEach(() => {
     toBlob.mockResolvedValue(new Blob(["%PDF"], { type: "application/pdf" }));
-    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-    URL.createObjectURL = vi.fn(() => "blob:escala");
-    URL.revokeObjectURL = vi.fn();
+    pdfParaPng.mockReset().mockResolvedValue(new Blob(["png"], { type: "image/png" }));
+    entregar.mockReset().mockResolvedValue(undefined);
   });
 
-  function capturarDownloads() {
-    const baixados: string[] = [];
-    const criar = document.createElement.bind(document);
-    vi.spyOn(document, "createElement").mockImplementation((tag: string) => {
-      const el = criar(tag);
-      if (tag === "a") {
-        vi.spyOn(el as HTMLAnchorElement, "click").mockImplementation(() => {
-          baixados.push((el as HTMLAnchorElement).download);
-        });
-      }
-      return el;
-    });
-    return baixados;
-  }
-
   it.each([
-    ["PDF da semana", /^escala-semana-\d{4}-\d{2}\.pdf$/],
-    ["PDF dos domingos", /^escala-domingos-\d{4}-\d{2}\.pdf$/],
-  ])("%s baixa o arquivo do mês exibido", async (botao, nome) => {
-    const baixados = capturarDownloads();
-
+    ["Imagem da semana", /^escala-semana-\d{4}-\d{2}\.png$/],
+    ["Imagem dos domingos", /^escala-domingos-\d{4}-\d{2}\.png$/],
+  ])("%s entrega o PNG do mês exibido", async (botao, nome) => {
     montar();
     await waitFor(() => expect(screen.getByRole("button", { name: botao })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: botao }));
 
-    await waitFor(() => expect(baixados).toHaveLength(1));
-    expect(baixados[0]).toMatch(nome);
-
-    vi.mocked(document.createElement).mockRestore();
+    await waitFor(() => expect(entregar).toHaveBeenCalledTimes(1));
+    const arquivo = entregar.mock.calls[0][0] as File;
+    expect(arquivo.name).toMatch(nome);
+    expect(arquivo.type).toBe("image/png");
+    expect(pdfParaPng).toHaveBeenCalledWith(expect.any(Blob));
   });
 
   it("os dois botões continuam habilitados num mês sem saída nenhuma", async () => {
@@ -232,24 +221,24 @@ describe("exportar a escala em PDF", () => {
     montar();
 
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "PDF da semana" })).toBeEnabled(),
+      expect(screen.getByRole("button", { name: "Imagem da semana" })).toBeEnabled(),
     );
-    expect(screen.getByRole("button", { name: "PDF dos domingos" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Imagem dos domingos" })).toBeEnabled();
   });
 
-  it.each(["PDF da semana", "PDF dos domingos"])(
+  it.each(["Imagem da semana", "Imagem dos domingos"])(
     "avisa por toast quando a geração falha: %s",
     async (botao) => {
       const { toast } = await import("sonner");
       vi.mocked(toast.error).mockClear();
-      toBlob.mockRejectedValue(new Error("fontkit"));
+      pdfParaPng.mockRejectedValue(new Error("canvas"));
 
       montar();
       await waitFor(() => expect(screen.getByRole("button", { name: botao })).toBeEnabled());
       fireEvent.click(screen.getByRole("button", { name: botao }));
 
       await waitFor(() =>
-        expect(toast.error).toHaveBeenCalledWith("Não foi possível gerar o PDF."),
+        expect(toast.error).toHaveBeenCalledWith("Não foi possível gerar a imagem."),
       );
     },
   );
@@ -270,8 +259,8 @@ describe("usuário comum", () => {
     );
     expect(screen.queryByRole("button", { name: /adicionar saída/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Importar escala/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "PDF da semana" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "PDF dos domingos" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Imagem da semana" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Imagem dos domingos" })).toBeInTheDocument();
     expect(screen.getByDisplayValue("Todos os domingos temos duas saídas.")).toHaveAttribute(
       "readonly",
     );
