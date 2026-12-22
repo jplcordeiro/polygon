@@ -12,7 +12,7 @@ import type { Periodo, Publicador, Saida, Territorio } from "./types";
 export interface SaidaEscala {
   periodo: Periodo;
   local: string | null;
-  dirigente: string;
+  dirigente: string | null;
   territorios: string[];
   observacao: string | null;
 }
@@ -89,6 +89,15 @@ function tipoDosDomingos(colunas: number): Tipografia {
   };
 }
 
+function dirigenteDe(
+  id: string | null,
+  nomeDe: Map<string, string>,
+  letras: number,
+): string | null {
+  const nome = id && nomeDe.get(id);
+  return nome ? cortar(nome, letras) : null;
+}
+
 function cortar(texto: string, letras: number): string {
   return texto.length <= letras ? texto : `${texto.slice(0, letras - 1).trimEnd()}…`;
 }
@@ -103,10 +112,7 @@ function paraEscala(
   return (s) => ({
     periodo: s.periodo,
     local: s.local && cortar(s.local, tipo.letrasDoLocal),
-    dirigente: cortar(
-      (s.publicador_id && nomeDe.get(s.publicador_id)) || "a definir",
-      tipo.letrasDoDirigente,
-    ),
+    dirigente: dirigenteDe(s.publicador_id, nomeDe, tipo.letrasDoDirigente),
     territorios: s.territorio_ids.flatMap((id) => {
       const numero = numeroDe.get(id);
       return numero ? [numero] : [];

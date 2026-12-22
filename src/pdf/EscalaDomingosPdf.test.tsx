@@ -13,7 +13,7 @@ const campo: SaidaEscala = {
 const zeze: SaidaEscala = {
   periodo: "manha",
   local: "Casa da Zezé",
-  dirigente: "a definir",
+  dirigente: null,
   territorios: ["35"],
   observacao: null,
 };
@@ -68,8 +68,8 @@ describe("EscalaDomingosPdf", () => {
     expect(saiu(e)).toContain("Campinho Rua\u00a0A");
   });
 
-  it("chama de 'a definir' o domingo sem dirigente", () => {
-    expect(saiu()).toContain("a definir");
+  it("não escreve nada no lugar do dirigente que falta", () => {
+    expect(saiu().join(" ")).not.toMatch(/a definir/i);
   });
 
   it("célula vazia não tem texto", () => {
@@ -77,7 +77,7 @@ describe("EscalaDomingosPdf", () => {
       colunas: 2,
       domingos: [{ data: "2026-12-13", dia: 13, saidas: [null, null] }],
     });
-    expect(saiu(so).filter((t) => t !== "Domingo 13")).not.toContain("a definir");
+    expect(saiu(so)).toEqual(["Saídas de campo · Domingos", "Dezembro 2026", "Domingo 13"]);
   });
 
   it("só desenha os avisos quando há texto", () => {

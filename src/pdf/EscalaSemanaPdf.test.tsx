@@ -13,7 +13,7 @@ const salao: SaidaEscala = {
 const campinho: SaidaEscala = {
   periodo: "tarde",
   local: "Campinho",
-  dirigente: "a definir",
+  dirigente: null,
   territorios: ["23"],
   observacao: null,
 };
@@ -51,6 +51,10 @@ describe("EscalaSemanaPdf", () => {
     const t = saiu().join(" ");
     expect(t).toContain("Julho 2026");
     expect(t).not.toMatch(/gerado/i);
+  });
+
+  it("não escreve nada no lugar do dirigente que falta", () => {
+    expect(saiu().join(" ")).not.toMatch(/a definir/i);
   });
 
   it("leva o ponto de encontro antes do dirigente", () => {

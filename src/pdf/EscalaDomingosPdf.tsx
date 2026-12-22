@@ -72,15 +72,11 @@ function Saida({ s, tipo }: { s: SaidaEscala; tipo: Tipografia }) {
           {rotuloTerritorios(s.territorios)}
         </Text>
       )}
-      <Text
-        style={[
-          s.dirigente === "a definir" ? base.aDefinir : base.dirigente,
-          estilos.espaco,
-          { fontSize: tipo.dirigente },
-        ]}
-      >
-        {s.dirigente}
-      </Text>
+      {s.dirigente && (
+        <Text style={[base.dirigente, estilos.espaco, { fontSize: tipo.dirigente }]}>
+          {s.dirigente}
+        </Text>
+      )}
     </>
   );
 }

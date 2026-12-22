@@ -74,9 +74,9 @@ describe("escalaDaSemana", () => {
     });
   });
 
-  it("chama de 'a definir' a saída sem dirigente", () => {
+  it("deixa sem dirigente a saída que não tem um designado", () => {
     const e = semana([saida({ data: "2026-07-06", publicador_id: null })]);
-    expect(dia(e, "2026-07-06")?.saidas[0].dirigente).toBe("a definir");
+    expect(dia(e, "2026-07-06")?.saidas[0].dirigente).toBeNull();
   });
 
   it("ignora território que não existe mais", () => {

@@ -75,14 +75,9 @@ function Saida({ s, tipo, primeira }: { s: SaidaEscala; tipo: Tipografia; primei
       {s.local && (
         <Text style={[base.local, { fontSize: tipo.local }]}>{semLetraSozinha(s.local)}</Text>
       )}
-      <Text
-        style={[
-          s.dirigente === "a definir" ? base.aDefinir : base.dirigente,
-          { fontSize: tipo.dirigente },
-        ]}
-      >
-        {s.dirigente}
-      </Text>
+      {s.dirigente && (
+        <Text style={[base.dirigente, { fontSize: tipo.dirigente }]}>{s.dirigente}</Text>
+      )}
       {s.territorios.length > 0 && (
         <Text style={[base.territorios, { fontSize: tipo.territorio }]}>
           {rotuloTerritorios(s.territorios)}

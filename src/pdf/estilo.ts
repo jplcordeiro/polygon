@@ -94,13 +94,6 @@ export const base = StyleSheet.create({
     lineHeight: 1.12,
     textTransform: "uppercase",
   },
-  aDefinir: {
-    color: COR.inkSoft,
-    fontStyle: "italic",
-    textAlign: "center",
-    lineHeight: 1.12,
-    textTransform: "uppercase",
-  },
   territorios: {
     color: COR.inkSoft,
     textAlign: "center",
