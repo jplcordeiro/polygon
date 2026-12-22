@@ -246,13 +246,15 @@ describe("exportar a escala como imagem", () => {
 
 describe("usuário comum", () => {
   it("vê as saídas e marca quadras, sem editar a escala", async () => {
-    const { AdminContext } = await import("../auth/papel");
+    const { AdminContext, ContaContext } = await import("../auth/papel");
     render(
-      <AdminContext.Provider value={false}>
-        <MemoryRouter>
-          <Calendario />
-        </MemoryRouter>
-      </AdminContext.Provider>,
+      <ContaContext.Provider value="conta-kleber">
+        <AdminContext.Provider value={false}>
+          <MemoryRouter>
+            <Calendario />
+          </MemoryRouter>
+        </AdminContext.Provider>
+      </ContaContext.Provider>,
     );
     await waitFor(() =>
       expect(screen.getAllByText("Gruta da Ilha").length).toBeGreaterThan(0),
@@ -273,6 +275,27 @@ describe("usuário comum", () => {
       "href",
       "/saida/s1/territorio/t1",
     );
+  });
+});
+
+describe("conta sem publicador", () => {
+  it("não oferece marcar quadras a quem o admin não ligou a um publicador", async () => {
+    const { AdminContext, ContaContext } = await import("../auth/papel");
+    render(
+      <ContaContext.Provider value="conta-estranha">
+        <AdminContext.Provider value={false}>
+          <MemoryRouter>
+            <Calendario />
+          </MemoryRouter>
+        </AdminContext.Provider>
+      </ContaContext.Provider>,
+    );
+    await waitFor(() =>
+      expect(screen.getAllByText("Gruta da Ilha").length).toBeGreaterThan(0),
+    );
+    fireEvent.click(screen.getAllByRole("button", { name: /Abrir saída de/ })[0]);
+    expect(await screen.findByText(/saída\(s\) neste dia/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Nº 6/ })).not.toBeInTheDocument();
   });
 });
 

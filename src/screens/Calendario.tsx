@@ -248,7 +248,7 @@ export function Calendario() {
   }
 
   function QuadrasDaSaida({ s }: { s: Saida }) {
-    if (s.territorio_ids.length === 0) return null;
+    if ((!admin && !meuPublicador) || s.territorio_ids.length === 0) return null;
     return (
       <ul className="grid gap-1 border-t border-line pt-2.5">
         {s.territorio_ids.map((id) => {
