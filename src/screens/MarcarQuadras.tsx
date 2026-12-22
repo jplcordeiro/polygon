@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Check, MapPin } from "lucide-react";
+import { ArrowLeft, Check, MapPin, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { BaseMap } from "../map/BaseMap";
 import { TerritorioPolygon, type EstadoQuadra } from "../map/TerritorioPolygon";
@@ -12,9 +12,11 @@ import {
   limparParadasDaQuadra,
   listMarcas,
   listParadas,
+  bloqueioDeParada,
   marcarQuadra,
   paradaAtualDe,
   pararEm,
+  substituidasPor,
   type Marca,
   type Parada,
 } from "../lib/quadras";
@@ -23,10 +25,17 @@ import { listPublicadores } from "../lib/publicadores";
 import { buscarSaida, dataBR, diaDaSemana, DIA_SEMANA } from "../lib/saidas";
 import type { Publicador, Rodada, Saida, Territorio } from "../lib/types";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { RadarLoader } from "../components/RadarLoader";
 
 type Modo = "feita" | "parada";
+
+interface Rascunho {
+  quadraId: string;
+  lng: number;
+  lat: number;
+}
 
 export function MarcarQuadras() {
   const { saidaId, territorioId } = useParams();
@@ -37,6 +46,9 @@ export function MarcarQuadras() {
   const [publicadores, setPublicadores] = useState<Publicador[]>([]);
   const [rodadas, setRodadas] = useState<Rodada[]>([]);
   const [modo, setModo] = useState<Modo>("feita");
+  const [rascunho, setRascunho] = useState<Rascunho | null>(null);
+  const [nota, setNota] = useState("");
+  const [pinoAberto, setPinoAberto] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(true);
 
   useEffect(() => {
@@ -111,13 +123,19 @@ export function MarcarQuadras() {
   }
   const feitas = desteDia.size + deOutroDia.size;
   const concluido = quadras.length > 0 && feitas === quadras.length;
-  const pinos = [...paradaAtual.values()].flat().map((p) => ({
-    id: p.id,
-    quadraId: p.quadra_id,
-    lng: p.lng,
-    lat: p.lat,
-    observacao: p.observacao,
-  }));
+  const pinos = [
+    ...[...paradaAtual.values()].flat().map((p) => ({
+      id: p.id,
+      quadraId: p.quadra_id,
+      lng: p.lng,
+      lat: p.lat,
+      observacao: p.observacao,
+    })),
+    ...(rascunho ? [{ id: "rascunho", ...rascunho, observacao: null }] : []),
+  ];
+  const aberto = pinoAberto
+    ? [...paradaAtual.values()].flat().find((p) => p.id === pinoAberto)
+    : undefined;
 
   const semParada = (lista: Parada[], quadraId: string) =>
     lista.filter(
@@ -170,38 +188,65 @@ export function MarcarQuadras() {
     }
   }
 
-  async function marcarParada(
-    quadraId: string,
-    lngLat: { lng: number; lat: number },
-  ) {
-    if (!saida || !territorio) return;
+  async function salvarParada() {
+    if (!saida || !territorio || !rascunho) return;
+    const { quadraId, lng, lat } = rascunho;
+    const observacao = nota.trim() || null;
     const eraFeita = desteDia.has(quadraId);
     const antesM = marcas;
     const antesP = paradas;
-    const substituir = (paradaAtual.get(quadraId) ?? []).map((p) => p.id);
+    const substituir = substituidasPor(paradas, territorio.id, quadraId, saida.data);
+    const provisorio = `provisorio-${Date.now()}`;
     const nova: Parada = {
-      id: `novo-${quadraId}`,
-      observacao: null,
+      id: provisorio,
+      observacao,
       created_at: new Date().toISOString(),
       saida_id: saida.id,
       territorio_id: territorio.id,
       quadra_id: quadraId,
-      lng: lngLat.lng,
-      lat: lngLat.lat,
+      lng,
+      lat,
       data: saida.data,
       local: saida.local,
       publicador_id: saida.publicador_id,
     };
-    setParadas([...semParada(paradas, quadraId), nova]);
+    setRascunho(null);
+    setNota("");
+    setParadas([...paradas.filter((p) => !substituir.includes(p.id)), nova]);
     if (eraFeita) setMarcas(semMarca(marcas, quadraId));
     try {
-      await pararEm(saida.id, territorio.id, quadraId, lngLat.lng, lngLat.lat, null, substituir);
+      const gravada = await pararEm(
+        saida.id,
+        territorio.id,
+        quadraId,
+        lng,
+        lat,
+        observacao,
+        substituir,
+      );
+      setParadas((atuais) =>
+        atuais.map((p) => (p.id === provisorio ? { ...p, ...gravada } : p)),
+      );
       if (eraFeita) await desmarcarQuadra(saida.id, territorio.id, quadraId);
     } catch {
       setMarcas(antesM);
       setParadas(antesP);
       toast.error("Não foi possível salvar o ponto de parada. Tente novamente.");
     }
+  }
+
+  function comecarParada(quadraId: string, lngLat: { lng: number; lat: number }) {
+    if (!saida) return;
+    const maisNovo = bloqueioDeParada(emRodada, marcas, paradas, quadraId, saida);
+    if (maisNovo) {
+      toast.info(
+        `Esta quadra já tem ponto de parada da saída de ${dataBR(maisNovo.data).slice(0, 5)}.`,
+      );
+      return;
+    }
+    setPinoAberto(null);
+    setNota("");
+    setRascunho({ quadraId, ...lngLat });
   }
 
   async function aoTocarQuadra(
@@ -216,10 +261,17 @@ export function MarcarQuadras() {
       return;
     }
     if (modo === "feita") await marcarFeita(quadraId);
-    else await marcarParada(quadraId, lngLat);
+    else comecarParada(quadraId, lngLat);
+  }
+
+  function abrirPino(id: string) {
+    if (id === "rascunho") return;
+    setRascunho(null);
+    setPinoAberto(id);
   }
 
   async function removerPino(id: string) {
+    setPinoAberto(null);
     const antes = paradas;
     setParadas(paradas.filter((p) => p.id !== id));
     try {
@@ -242,7 +294,7 @@ export function MarcarQuadras() {
           estados={estados}
           paradas={pinos}
           onQuadraClick={aoTocarQuadra}
-          onParadaClick={modo === "parada" ? removerPino : undefined}
+          onParadaClick={abrirPino}
           historicoDe={(quadraId) =>
             historicoDaQuadra(territorio.id, quadraId, marcas, publicadores)
           }
@@ -298,21 +350,104 @@ export function MarcarQuadras() {
         </div>
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 p-3">
-        <div className="pointer-events-auto mx-auto grid max-w-130 gap-1 rounded-xl border border-line bg-white/95 px-3.5 py-3 text-center shadow-card backdrop-blur">
-          <span className="text-[0.95rem] font-semibold text-ink">
-            {feitas} de {quadras.length} quadras feitas nesta rodada
-          </span>
-          <span className="text-[0.8rem] text-ink-soft">
-            {concluido
-              ? "Todas as quadras feitas. A próxima começa em Territórios → Nova rodada em todos."
-              : modo === "feita"
-              ? "Toque numa quadra para marcar o que foi feito neste dia."
-              : "Toque no mapa onde o grupo parou. Toque no pino para remover."}
-          </span>
-        </div>
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        {rascunho ? (
+          <form
+            className="pointer-events-auto mx-auto grid max-w-130 rounded-xl border border-line bg-white/95 shadow-card backdrop-blur gap-3 border-ocre/30 px-3.5 py-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void salvarParada();
+            }}
+          >
+            <div className="flex items-center gap-2.5">
+              <SeloPino />
+              <span className="text-[0.95rem] font-semibold text-ink">Novo ponto de parada</span>
+            </div>
+            <div className="grid gap-1.5">
+              <label htmlFor="nota-parada" className="text-[0.82rem] font-medium text-ink-soft">
+                Observação (opcional)
+              </label>
+              <Textarea
+                id="nota-parada"
+                rows={2}
+                maxLength={200}
+                value={nota}
+                onChange={(e) => setNota(e.target.value)}
+                placeholder="ex.: casa 120"
+                className="min-h-14 bg-white text-base"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setRascunho(null);
+                  setNota("");
+                }}
+              >
+                Cancelar
+              </Button>
+              <Button type="submit">Salvar</Button>
+            </div>
+          </form>
+        ) : aberto ? (
+          <section
+            aria-label="Ponto de parada"
+            className="pointer-events-auto mx-auto grid max-w-130 rounded-xl border border-line bg-white/95 shadow-card backdrop-blur gap-3 border-ocre/30 px-3.5 py-3"
+          >
+            <div className="flex items-center gap-2.5">
+              <SeloPino />
+              <div className="grid">
+                <span className="text-[0.95rem] font-semibold text-ink">Paramos aqui</span>
+                <span className="text-[0.78rem] text-ink-soft">
+                  Saída de {dataBR(aberto.data).slice(0, 5)}
+                </span>
+              </div>
+            </div>
+            {aberto.observacao ? (
+              <p className="text-[1.05rem] leading-snug text-ink">{aberto.observacao}</p>
+            ) : (
+              <p className="text-[0.9rem] italic text-ink-soft">Sem observação</p>
+            )}
+            <div className="grid grid-cols-2 gap-2">
+              <Button type="button" variant="outline" onClick={() => setPinoAberto(null)}>
+                Fechar
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="border-danger/40 text-danger hover:bg-danger/5 hover:text-danger"
+                onClick={() => void removerPino(aberto.id)}
+              >
+                <Trash2 aria-hidden="true" />
+                Remover
+              </Button>
+            </div>
+          </section>
+        ) : (
+          <div className="pointer-events-auto mx-auto grid max-w-130 rounded-xl border border-line bg-white/95 shadow-card backdrop-blur gap-1 px-3.5 py-3 text-center">
+            <span className="text-[0.95rem] font-semibold text-ink">
+              {feitas} de {quadras.length} quadras feitas nesta rodada
+            </span>
+            <span className="text-[0.8rem] text-ink-soft">
+              {concluido
+                ? "Todas as quadras feitas. A próxima começa em Territórios → Nova rodada em todos."
+                : modo === "feita"
+                ? "Toque numa quadra para marcar o que foi feito neste dia."
+                : "Toque no mapa onde o grupo parou. Toque num pino para ver ou remover."}
+            </span>
+          </div>
+        )}
       </div>
-
     </div>
+  );
+}
+
+function SeloPino() {
+  return (
+    <span className="grid size-8 flex-none place-items-center rounded-full border-2 border-white bg-ocre text-white shadow-card">
+      <MapPin className="size-4" aria-hidden="true" />
+    </span>
   );
 }
