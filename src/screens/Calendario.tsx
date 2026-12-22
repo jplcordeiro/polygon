@@ -25,7 +25,7 @@ import { comRodada, listRodadas } from "../lib/rodadas";
 import type { Rodada } from "../lib/types";
 import { listNomesPublicadores } from "../lib/publicadores";
 import { useAdmin, useConta } from "../auth/papel";
-import { escalaDoMes } from "../lib/escala";
+import { escalaDaSemana, escalaDosDomingos } from "../lib/escala";
 import type { Publicador, Saida, Territorio } from "../lib/types";
 import { TerritorioGlyph } from "./TerritorioGlyph";
 import { SaidaForm } from "./SaidaForm";
@@ -89,7 +89,7 @@ export function Calendario() {
   const [diaAberto, setDiaAberto] = useState<string | null>(null);
   const [editando, setEditando] = useState<Saida | "nova" | null>(null);
   const [carregando, setCarregando] = useState(true);
-  const [gerando, setGerando] = useState(false);
+  const [gerando, setGerando] = useState<"semana" | "domingos" | null>(null);
   const [importando, setImportando] = useState(false);
 
   const grade = gradeDoMes(mes);
@@ -135,20 +135,14 @@ export function Calendario() {
     }
   }
 
-  async function baixarPdf() {
-    setGerando(true);
+  async function baixar(qual: "semana" | "domingos", gerar: () => Promise<Blob>) {
+    setGerando(qual);
     try {
-      const [{ pdf }, { EscalaPdf }] = await Promise.all([
-        import("@react-pdf/renderer"),
-        import("../pdf/EscalaPdf"),
-      ]);
-
-      const escala = escalaDoMes(mes, saidas, territorios, publicadores, nota);
-      const blob = await pdf(<EscalaPdf escala={escala} />).toBlob();
+      const blob = await gerar();
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `escala-${mes.ano}-${String(mes.mes).padStart(2, "0")}.pdf`;
+      link.download = `escala-${qual}-${mes.ano}-${String(mes.mes).padStart(2, "0")}.pdf`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -156,9 +150,29 @@ export function Calendario() {
     } catch {
       toast.error("Não foi possível gerar o PDF.");
     } finally {
-      setGerando(false);
+      setGerando(null);
     }
   }
+
+  const baixarSemana = () =>
+    baixar("semana", async () => {
+      const [{ pdf }, { EscalaSemanaPdf }] = await Promise.all([
+        import("@react-pdf/renderer"),
+        import("../pdf/EscalaSemanaPdf"),
+      ]);
+      const escala = escalaDaSemana(mes, saidas, territorios, publicadores, nota);
+      return pdf(<EscalaSemanaPdf escala={escala} />).toBlob();
+    });
+
+  const baixarDomingos = () =>
+    baixar("domingos", async () => {
+      const [{ pdf }, { EscalaDomingosPdf }] = await Promise.all([
+        import("@react-pdf/renderer"),
+        import("../pdf/EscalaDomingosPdf"),
+      ]);
+      const escala = escalaDosDomingos(mes, saidas, territorios, publicadores, nota);
+      return pdf(<EscalaDomingosPdf escala={escala} />).toBlob();
+    });
 
   async function excluir(s: Saida) {
     try {
@@ -314,9 +328,13 @@ export function Calendario() {
     <div className="mx-auto grid max-w-300 gap-[clamp(16px,3vw,26px)] px-[clamp(12px,3vw,32px)] pt-[clamp(16px,4vw,36px)] pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-4">
         <div className="nao-imprime flex flex-wrap items-center gap-2">
-          <Button size="sm" onClick={baixarPdf} disabled={gerando}>
+          <Button size="sm" onClick={baixarSemana} disabled={gerando !== null}>
             <Download aria-hidden="true" />
-            {gerando ? "Gerando…" : "Baixar PDF"}
+            {gerando === "semana" ? "Gerando…" : "PDF da semana"}
+          </Button>
+          <Button size="sm" onClick={baixarDomingos} disabled={gerando !== null}>
+            <Download aria-hidden="true" />
+            {gerando === "domingos" ? "Gerando…" : "PDF dos domingos"}
           </Button>
           {admin && (
             <Button size="sm" variant="outline" onClick={() => setImportando(true)}>

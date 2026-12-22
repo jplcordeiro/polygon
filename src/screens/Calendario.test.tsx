@@ -65,8 +65,11 @@ vi.mock("../lib/quadras", async (orig) => {
 const toBlob = vi.fn();
 const pdfMock = vi.fn((_documento: { props: { escala: unknown } }) => ({ toBlob }));
 vi.mock("@react-pdf/renderer", () => ({ pdf: pdfMock }));
-vi.mock("../pdf/EscalaPdf", () => ({
-  EscalaPdf: ({ escala }: { escala: unknown }) => ({ escala }),
+vi.mock("../pdf/EscalaSemanaPdf", () => ({
+  EscalaSemanaPdf: ({ escala }: { escala: unknown }) => ({ escala }),
+}));
+vi.mock("../pdf/EscalaDomingosPdf", () => ({
+  EscalaDomingosPdf: ({ escala }: { escala: unknown }) => ({ escala }),
 }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
@@ -191,7 +194,7 @@ describe("exportar a escala em PDF", () => {
     URL.revokeObjectURL = vi.fn();
   });
 
-  it("baixa a escala do mês exibido", async () => {
+  function capturarDownloads() {
     const baixados: string[] = [];
     const criar = document.createElement.bind(document);
     vi.spyOn(document, "createElement").mockImplementation((tag: string) => {
@@ -203,44 +206,53 @@ describe("exportar a escala em PDF", () => {
       }
       return el;
     });
+    return baixados;
+  }
+
+  it.each([
+    ["PDF da semana", /^escala-semana-\d{4}-\d{2}\.pdf$/],
+    ["PDF dos domingos", /^escala-domingos-\d{4}-\d{2}\.pdf$/],
+  ])("%s baixa o arquivo do mês exibido", async (botao, nome) => {
+    const baixados = capturarDownloads();
 
     montar();
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: /Baixar PDF/ })).toBeEnabled(),
-    );
-    fireEvent.click(screen.getByRole("button", { name: /Baixar PDF/ }));
+    await waitFor(() => expect(screen.getByRole("button", { name: botao })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: botao }));
 
     await waitFor(() => expect(baixados).toHaveLength(1));
-    expect(baixados[0]).toMatch(/^escala-\d{4}-\d{2}\.pdf$/);
+    expect(baixados[0]).toMatch(nome);
 
     vi.mocked(document.createElement).mockRestore();
   });
 
-  it("continua habilitado num mês sem saída nenhuma", async () => {
+  it("os dois botões continuam habilitados num mês sem saída nenhuma", async () => {
     const { listSaidas } = await import("../lib/saidas");
     vi.mocked(listSaidas).mockResolvedValueOnce([]);
 
     montar();
 
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: /Baixar PDF/ })).toBeEnabled(),
+      expect(screen.getByRole("button", { name: "PDF da semana" })).toBeEnabled(),
     );
+    expect(screen.getByRole("button", { name: "PDF dos domingos" })).toBeEnabled();
   });
 
-  it("avisa por toast quando a geração falha", async () => {
-    const { toast } = await import("sonner");
-    toBlob.mockRejectedValue(new Error("fontkit"));
+  it.each(["PDF da semana", "PDF dos domingos"])(
+    "avisa por toast quando a geração falha: %s",
+    async (botao) => {
+      const { toast } = await import("sonner");
+      vi.mocked(toast.error).mockClear();
+      toBlob.mockRejectedValue(new Error("fontkit"));
 
-    montar();
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: /Baixar PDF/ })).toBeEnabled(),
-    );
-    fireEvent.click(screen.getByRole("button", { name: /Baixar PDF/ }));
+      montar();
+      await waitFor(() => expect(screen.getByRole("button", { name: botao })).toBeEnabled());
+      fireEvent.click(screen.getByRole("button", { name: botao }));
 
-    await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith("Não foi possível gerar o PDF."),
-    );
-  });
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith("Não foi possível gerar o PDF."),
+      );
+    },
+  );
 });
 
 describe("usuário comum", () => {
@@ -258,6 +270,8 @@ describe("usuário comum", () => {
     );
     expect(screen.queryByRole("button", { name: /adicionar saída/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Importar escala/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "PDF da semana" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "PDF dos domingos" })).toBeInTheDocument();
     expect(screen.getByDisplayValue("Todos os domingos temos duas saídas.")).toHaveAttribute(
       "readonly",
     );
