@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { EscalaDomingosPdf } from "./EscalaDomingosPdf";
-import { TIPO_DOMINGOS, type EscalaDomingos, type SaidaEscala } from "../lib/escala";
+import { EscalaGruposPdf } from "./EscalaGruposPdf";
+import { TIPO_GRUPOS, type EscalaGrupos, type SaidaEscala } from "../lib/escala";
 import { textos } from "./textos.test-util";
 
 const campo: SaidaEscala = {
@@ -18,13 +18,14 @@ const zeze: SaidaEscala = {
   observacao: null,
 };
 
-function escalaDe(over: Partial<EscalaDomingos> = {}): EscalaDomingos {
+function escalaDe(over: Partial<EscalaGrupos> = {}): EscalaGrupos {
   return {
     titulo: "Dezembro 2026",
     aviso: "",
-    tipografia: TIPO_DOMINGOS,
+    tipografia: TIPO_GRUPOS,
+    diaDosGrupos: 0,
     colunas: 2,
-    domingos: [
+    dias: [
       { data: "2026-12-06", dia: 6, saidas: [campo, zeze] },
       { data: "2026-12-13", dia: 13, saidas: [zeze, null] },
     ],
@@ -32,12 +33,12 @@ function escalaDe(over: Partial<EscalaDomingos> = {}): EscalaDomingos {
   };
 }
 
-const saiu = (e = escalaDe()) => textos(EscalaDomingosPdf({ escala: e }));
+const saiu = (e = escalaDe()) => textos(EscalaGruposPdf({ escala: e }));
 
-describe("EscalaDomingosPdf", () => {
+describe("EscalaGruposPdf", () => {
   it("diz que é a tabela dos domingos, e de que mês", () => {
     const t = saiu().join(" ");
-    expect(t).toContain("Domingos");
+    expect(t).toContain("domingos");
     expect(t).toContain("Dezembro 2026");
   });
 
@@ -47,8 +48,20 @@ describe("EscalaDomingosPdf", () => {
 
   it("abre cada domingo com o seu dia", () => {
     const t = saiu();
-    expect(t).toContain("Domingo 6");
-    expect(t).toContain("Domingo 13");
+    expect(t).toContain("domingo 6");
+    expect(t).toContain("domingo 13");
+  });
+
+  it("fala em sábados quando os grupos saem no sábado", () => {
+    const t = saiu(
+      escalaDe({
+        diaDosGrupos: 6,
+        dias: [{ data: "2027-01-02", dia: 2, saidas: [campo, zeze] }],
+      }),
+    );
+    expect(t).toContain("Saídas de campo · sábados");
+    expect(t).toContain("sábado 2");
+    expect(t.join(" ")).not.toMatch(/domingo/i);
   });
 
   it("segue a ordem local, grupos, território, dirigente", () => {
@@ -63,7 +76,7 @@ describe("EscalaDomingosPdf", () => {
   it("não deixa uma letra sozinha na última linha do ponto de encontro", () => {
     const e = escalaDe({
       colunas: 1,
-      domingos: [{ data: "2026-12-06", dia: 6, saidas: [{ ...campo, local: "Campinho Rua A" }] }],
+      dias: [{ data: "2026-12-06", dia: 6, saidas: [{ ...campo, local: "Campinho Rua A" }] }],
     });
     expect(saiu(e)).toContain("Campinho Rua\u00a0A");
   });
@@ -75,9 +88,9 @@ describe("EscalaDomingosPdf", () => {
   it("célula vazia não tem texto", () => {
     const so = escalaDe({
       colunas: 2,
-      domingos: [{ data: "2026-12-13", dia: 13, saidas: [null, null] }],
+      dias: [{ data: "2026-12-13", dia: 13, saidas: [null, null] }],
     });
-    expect(saiu(so)).toEqual(["Saídas de campo · Domingos", "Dezembro 2026", "Domingo 13"]);
+    expect(saiu(so)).toEqual(["Saídas de campo · domingos", "Dezembro 2026", "domingo 13"]);
   });
 
   it("só desenha os avisos quando há texto", () => {

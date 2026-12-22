@@ -1,5 +1,6 @@
 import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import type { DiaEscala, EscalaSemana, SaidaEscala, Tipografia } from "../lib/escala";
+import { ABREV_DIA } from "../lib/saidas";
 import type { Periodo } from "../lib/types";
 import {
   BORDA,
@@ -13,8 +14,6 @@ import {
 } from "./estilo";
 import { registrarFontes } from "./fontes";
 import { Rodape } from "./Rodape";
-
-const ABREV_DIA = ["seg", "ter", "qua", "qui", "sex", "sáb"];
 
 const estilos = StyleSheet.create({
   faixa: { flexDirection: "row" },
@@ -151,9 +150,9 @@ export function EscalaSemanaPdf({ escala }: { escala: EscalaSemana }) {
           <Text style={base.mes}>{escala.titulo}</Text>
         </View>
         <View style={estilos.faixa}>
-          {ABREV_DIA.map((d) => (
-            <Text key={d} style={estilos.faixaDia}>
-              {d}
+          {escala.semanas[0].map((d) => (
+            <Text key={d.diaDaSemana} style={estilos.faixaDia}>
+              {ABREV_DIA[d.diaDaSemana]}
             </Text>
           ))}
         </View>
