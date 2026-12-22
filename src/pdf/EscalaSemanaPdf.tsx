@@ -1,5 +1,6 @@
 import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import type { DiaEscala, EscalaSemana, SaidaEscala, Tipografia } from "../lib/escala";
+import type { Periodo } from "../lib/types";
 import {
   BORDA,
   COR,
@@ -10,7 +11,7 @@ import {
   rotuloTerritorios,
   semLetraSozinha,
 } from "./estilo";
-import { MONO, registrarFontes } from "./fontes";
+import { registrarFontes } from "./fontes";
 import { Rodape } from "./Rodape";
 
 const ABREV_DIA = ["seg", "ter", "qua", "qui", "sex", "sáb"];
@@ -27,36 +28,37 @@ const estilos = StyleSheet.create({
     textTransform: "uppercase",
     paddingBottom: 3,
   },
-  grade: {
+  semana: {
+    marginBottom: 6,
     borderTopWidth: BORDA,
     borderLeftWidth: BORDA,
     borderColor: COR.line,
   },
-  semana: { flexDirection: "row" },
+  linha: { flexDirection: "row" },
   celula: {
     flex: 1,
-    minHeight: 64,
     borderRightWidth: BORDA,
     borderBottomWidth: BORDA,
     borderColor: COR.line,
-    padding: PADDING,
-    paddingBottom: 6,
+    paddingHorizontal: PADDING,
+    paddingTop: 4,
+    paddingBottom: 8,
+  },
+  celulaDaTarde: {
+    borderTopWidth: 1.2,
+    borderTopColor: "#ffffff",
+    paddingTop: 5,
   },
   celulaVazia: { backgroundColor: COR.mist },
   dia: {
-    fontFamily: MONO,
-    fontSize: 16,
-    color: COR.inkSoft,
-    textAlign: "right",
+    fontSize: 22,
+    fontWeight: 700,
+    color: COR.ink,
+    textAlign: "center",
     lineHeight: 1.05,
+    marginBottom: 3,
   },
-  saida: { marginTop: 2 },
-  saidaSeguinte: {
-    marginTop: 5,
-    borderTopWidth: BORDA,
-    borderColor: "#ffffff",
-    paddingTop: 4,
-  },
+  saidaSeguinte: { marginTop: 7 },
   observacao: {
     fontStyle: "italic",
     color: COR.inkSoft,
@@ -68,7 +70,7 @@ const estilos = StyleSheet.create({
 
 function Saida({ s, tipo, primeira }: { s: SaidaEscala; tipo: Tipografia; primeira: boolean }) {
   return (
-    <View style={[estilos.saida, primeira ? {} : estilos.saidaSeguinte]}>
+    <View style={primeira ? {} : estilos.saidaSeguinte}>
       {s.periodo === "tarde" && <Text style={base.periodo}>tarde</Text>}
       {s.local && (
         <Text style={[base.local, { fontSize: tipo.local }]}>{semLetraSozinha(s.local)}</Text>
@@ -93,14 +95,53 @@ function Saida({ s, tipo, primeira }: { s: SaidaEscala; tipo: Tipografia; primei
   );
 }
 
-function Celula({ d, tipo }: { d: DiaEscala; tipo: Tipografia }) {
-  if (!d.doMes) return <View style={[estilos.celula, estilos.celulaVazia]} />;
+function Celula({
+  d,
+  periodo,
+  tipo,
+}: {
+  d: DiaEscala;
+  periodo: Periodo;
+  tipo: Tipografia;
+}) {
+  const daTarde = periodo === "tarde";
+  if (!d.doMes)
+    return (
+      <View style={[estilos.celula, estilos.celulaVazia, daTarde ? estilos.celulaDaTarde : {}]} />
+    );
+  const saidas = d.saidas.filter((s) => s.periodo === periodo);
   return (
-    <View style={[estilos.celula, { backgroundColor: MATIZ[d.diaDaSemana] }]}>
-      <Text style={estilos.dia}>{d.dia}</Text>
-      {d.saidas.map((s, i) => (
+    <View
+      style={[
+        estilos.celula,
+        { backgroundColor: MATIZ[d.diaDaSemana] },
+        daTarde ? estilos.celulaDaTarde : {},
+      ]}
+    >
+      {!daTarde && <Text style={estilos.dia}>{d.dia}</Text>}
+      {saidas.map((s, i) => (
         <Saida key={`${s.periodo}-${i}`} s={s} tipo={tipo} primeira={i === 0} />
       ))}
+    </View>
+  );
+}
+
+function Semana({ semana, tipo }: { semana: DiaEscala[]; tipo: Tipografia }) {
+  const temTarde = semana.some((d) => d.saidas.some((s) => s.periodo === "tarde"));
+  return (
+    <View style={estilos.semana}>
+      <View style={estilos.linha}>
+        {semana.map((d) => (
+          <Celula key={d.data} d={d} periodo="manha" tipo={tipo} />
+        ))}
+      </View>
+      {temTarde && (
+        <View style={estilos.linha}>
+          {semana.map((d) => (
+            <Celula key={d.data} d={d} periodo="tarde" tipo={tipo} />
+          ))}
+        </View>
+      )}
     </View>
   );
 }
@@ -121,15 +162,9 @@ export function EscalaSemanaPdf({ escala }: { escala: EscalaSemana }) {
             </Text>
           ))}
         </View>
-        <View style={estilos.grade}>
-          {escala.semanas.map((semana) => (
-            <View key={semana[0].data} style={estilos.semana}>
-              {semana.map((d) => (
-                <Celula key={d.data} d={d} tipo={escala.tipografia} />
-              ))}
-            </View>
-          ))}
-        </View>
+        {escala.semanas.map((semana) => (
+          <Semana key={semana[0].data} semana={semana} tipo={escala.tipografia} />
+        ))}
         <Rodape aviso={escala.aviso} geradoEm={escala.geradoEm} />
       </Page>
     </Document>

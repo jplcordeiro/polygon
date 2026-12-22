@@ -144,7 +144,7 @@ async function estouros(
     const linhas: [string | null, Peso, number][] = [
       [s.local && semLetraSozinha(s.local), NEGRITO, tipo.local],
       [s.dirigente, s.dirigente === "a definir" ? ITALICO : NORMAL, tipo.dirigente],
-      [s.territorios.length ? rotuloTerritorios(s.territorios) : null, NEGRITO, tipo.territorio],
+      [s.territorios.length ? rotuloTerritorios(s.territorios) : null, NORMAL, tipo.territorio],
       [s.observacao, pesoDaObservacao, tipo.observacao],
     ];
     for (const [texto, peso, tamanho] of linhas) {

@@ -63,6 +63,20 @@ describe("EscalaSemanaPdf", () => {
     expect(saiu()).toContain("Cartas 18:30");
   });
 
+  it("põe as tardes da semana numa faixa própria, depois de todas as manhãs", () => {
+    const gruta: SaidaEscala = { ...salao, local: "Gruta da Ilha" };
+    const e = escalaDe();
+    e.semanas[0][3].saidas = [gruta];
+    const t = saiu(e);
+    expect(t.indexOf("Gruta da Ilha")).toBeLessThan(t.indexOf("Campinho"));
+  });
+
+  it("semana sem saída à tarde não ganha a faixa da tarde", () => {
+    const e = escalaDe();
+    e.semanas[0][2].saidas = [salao];
+    expect(saiu(e)).not.toContain("tarde");
+  });
+
   it("mostra 'tarde' só na saída da tarde", () => {
     expect(saiu().filter((t) => t === "tarde")).toHaveLength(1);
   });

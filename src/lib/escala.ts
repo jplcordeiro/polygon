@@ -61,9 +61,9 @@ export interface EscalaDomingos extends Cabecalho {
 
 export const TIPO_SEMANA: Tipografia = {
   local: 17,
-  dirigente: 15,
-  territorio: 15,
-  observacao: 13,
+  dirigente: 14,
+  territorio: 13,
+  observacao: 12,
   letrasDoLocal: 40,
   letrasDoDirigente: 30,
   letrasDaObservacao: 40,
@@ -72,9 +72,9 @@ export const TIPO_SEMANA: Tipografia = {
 export const TIPO_DOMINGOS: Tipografia = {
   ...TIPO_SEMANA,
   local: 24,
-  dirigente: 20,
-  territorio: 20,
-  observacao: 17,
+  dirigente: 18,
+  territorio: 16,
+  observacao: 16,
 };
 
 const COLUNAS_MEDIDAS = 4;
