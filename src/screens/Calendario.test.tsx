@@ -65,8 +65,17 @@ vi.mock("../lib/quadras", async (orig) => {
 const toBlob = vi.fn();
 const pdfMock = vi.fn((_documento: { props: { escala: unknown } }) => ({ toBlob }));
 vi.mock("@react-pdf/renderer", () => ({ pdf: pdfMock }));
-vi.mock("../pdf/EscalaPdf", () => ({
-  EscalaPdf: ({ escala }: { escala: unknown }) => ({ escala }),
+vi.mock("../pdf/EscalaSemanaPdf", () => ({
+  EscalaSemanaPdf: ({ escala }: { escala: unknown }) => ({ escala }),
+}));
+vi.mock("../pdf/EscalaDomingosPdf", () => ({
+  EscalaDomingosPdf: ({ escala }: { escala: unknown }) => ({ escala }),
+}));
+const pdfParaPng = vi.fn();
+const entregar = vi.fn();
+vi.mock("../pdf/imagem", () => ({
+  pdfParaPng: (...a: unknown[]) => pdfParaPng(...a),
+  entregar: (...a: unknown[]) => entregar(...a),
 }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
@@ -183,80 +192,77 @@ describe("dias de outro mês", () => {
   });
 });
 
-describe("exportar a escala em PDF", () => {
+describe("exportar a escala como imagem", () => {
   beforeEach(() => {
     toBlob.mockResolvedValue(new Blob(["%PDF"], { type: "application/pdf" }));
-    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-    URL.createObjectURL = vi.fn(() => "blob:escala");
-    URL.revokeObjectURL = vi.fn();
+    pdfParaPng.mockReset().mockResolvedValue(new Blob(["png"], { type: "image/png" }));
+    entregar.mockReset().mockResolvedValue(undefined);
   });
 
-  it("baixa a escala do mês exibido", async () => {
-    const baixados: string[] = [];
-    const criar = document.createElement.bind(document);
-    vi.spyOn(document, "createElement").mockImplementation((tag: string) => {
-      const el = criar(tag);
-      if (tag === "a") {
-        vi.spyOn(el as HTMLAnchorElement, "click").mockImplementation(() => {
-          baixados.push((el as HTMLAnchorElement).download);
-        });
-      }
-      return el;
-    });
-
+  it.each([
+    ["Imagem da semana", /^escala-semana-\d{4}-\d{2}\.png$/],
+    ["Imagem dos domingos", /^escala-domingos-\d{4}-\d{2}\.png$/],
+  ])("%s entrega o PNG do mês exibido", async (botao, nome) => {
     montar();
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: /Baixar PDF/ })).toBeEnabled(),
-    );
-    fireEvent.click(screen.getByRole("button", { name: /Baixar PDF/ }));
+    await waitFor(() => expect(screen.getByRole("button", { name: botao })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: botao }));
 
-    await waitFor(() => expect(baixados).toHaveLength(1));
-    expect(baixados[0]).toMatch(/^escala-\d{4}-\d{2}\.pdf$/);
-
-    vi.mocked(document.createElement).mockRestore();
+    await waitFor(() => expect(entregar).toHaveBeenCalledTimes(1));
+    const arquivo = entregar.mock.calls[0][0] as File;
+    expect(arquivo.name).toMatch(nome);
+    expect(arquivo.type).toBe("image/png");
+    expect(pdfParaPng).toHaveBeenCalledWith(expect.any(Blob));
   });
 
-  it("continua habilitado num mês sem saída nenhuma", async () => {
+  it("os dois botões continuam habilitados num mês sem saída nenhuma", async () => {
     const { listSaidas } = await import("../lib/saidas");
     vi.mocked(listSaidas).mockResolvedValueOnce([]);
 
     montar();
 
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: /Baixar PDF/ })).toBeEnabled(),
+      expect(screen.getByRole("button", { name: "Imagem da semana" })).toBeEnabled(),
     );
+    expect(screen.getByRole("button", { name: "Imagem dos domingos" })).toBeEnabled();
   });
 
-  it("avisa por toast quando a geração falha", async () => {
-    const { toast } = await import("sonner");
-    toBlob.mockRejectedValue(new Error("fontkit"));
+  it.each(["Imagem da semana", "Imagem dos domingos"])(
+    "avisa por toast quando a geração falha: %s",
+    async (botao) => {
+      const { toast } = await import("sonner");
+      vi.mocked(toast.error).mockClear();
+      pdfParaPng.mockRejectedValue(new Error("canvas"));
 
-    montar();
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: /Baixar PDF/ })).toBeEnabled(),
-    );
-    fireEvent.click(screen.getByRole("button", { name: /Baixar PDF/ }));
+      montar();
+      await waitFor(() => expect(screen.getByRole("button", { name: botao })).toBeEnabled());
+      fireEvent.click(screen.getByRole("button", { name: botao }));
 
-    await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith("Não foi possível gerar o PDF."),
-    );
-  });
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith("Não foi possível gerar a imagem."),
+      );
+    },
+  );
 });
 
 describe("usuário comum", () => {
-  it("vê as saídas sem nenhum controle de edição", async () => {
-    const { AdminContext } = await import("../auth/papel");
+  it("vê as saídas e marca quadras, sem editar a escala", async () => {
+    const { AdminContext, ContaContext } = await import("../auth/papel");
     render(
-      <AdminContext.Provider value={false}>
-        <MemoryRouter>
-          <Calendario />
-        </MemoryRouter>
-      </AdminContext.Provider>,
+      <ContaContext.Provider value="conta-kleber">
+        <AdminContext.Provider value={false}>
+          <MemoryRouter>
+            <Calendario />
+          </MemoryRouter>
+        </AdminContext.Provider>
+      </ContaContext.Provider>,
     );
     await waitFor(() =>
       expect(screen.getAllByText("Gruta da Ilha").length).toBeGreaterThan(0),
     );
     expect(screen.queryByRole("button", { name: /adicionar saída/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Importar escala/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Imagem da semana" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Imagem dos domingos" })).not.toBeInTheDocument();
     expect(screen.getByDisplayValue("Todos os domingos temos duas saídas.")).toHaveAttribute(
       "readonly",
     );
@@ -265,6 +271,30 @@ describe("usuário comum", () => {
     expect(await screen.findByText(/saída\(s\) neste dia/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Editar" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /excluir/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Nº 6/ })).toHaveAttribute(
+      "href",
+      "/saida/s1/territorio/t1",
+    );
+  });
+});
+
+describe("conta sem publicador", () => {
+  it("não oferece marcar quadras a quem o admin não ligou a um publicador", async () => {
+    const { AdminContext, ContaContext } = await import("../auth/papel");
+    render(
+      <ContaContext.Provider value="conta-estranha">
+        <AdminContext.Provider value={false}>
+          <MemoryRouter>
+            <Calendario />
+          </MemoryRouter>
+        </AdminContext.Provider>
+      </ContaContext.Provider>,
+    );
+    await waitFor(() =>
+      expect(screen.getAllByText("Gruta da Ilha").length).toBeGreaterThan(0),
+    );
+    fireEvent.click(screen.getAllByRole("button", { name: /Abrir saída de/ })[0]);
+    expect(await screen.findByText(/saída\(s\) neste dia/)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Nº 6/ })).not.toBeInTheDocument();
   });
 });
@@ -293,5 +323,13 @@ describe("minhas saídas", () => {
     );
     await waitFor(() => expect(screen.getAllByText("Gruta da Ilha").length).toBeGreaterThan(0));
     expect(screen.queryByText("você dirige")).not.toBeInTheDocument();
+  });
+});
+
+describe("importar escala", () => {
+  it("admin abre o painel de importação pelo cabeçalho", async () => {
+    montar();
+    fireEvent.click(await screen.findByRole("button", { name: /Importar escala/ }));
+    expect(await screen.findByLabelText("Arquivo da escala")).toBeInTheDocument();
   });
 });

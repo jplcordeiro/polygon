@@ -1,5 +1,4 @@
 import {
-  dataBR,
   diaDaSemana,
   diaDe,
   gradeDoMes,
@@ -8,13 +7,12 @@ import {
   saidasDoDia,
   type Mes,
 } from "./saidas";
-import { hojeISO } from "./rodadas";
 import type { Periodo, Publicador, Saida, Territorio } from "./types";
 
 export interface SaidaEscala {
   periodo: Periodo;
   local: string | null;
-  dirigente: string;
+  dirigente: string | null;
   territorios: string[];
   observacao: string | null;
 }
@@ -27,107 +25,155 @@ export interface DiaEscala {
   saidas: SaidaEscala[];
 }
 
-export type SemanaEscala = DiaEscala[];
-
-export interface Patamar {
+export interface Tipografia {
   local: number;
   dirigente: number;
-  territorio: number | null;
-  observacao: number | null;
+  territorio: number;
+  observacao: number;
   letrasDoLocal: number;
   letrasDoDirigente: number;
   letrasDaObservacao: number;
 }
 
-export interface Escala {
+interface Cabecalho {
   titulo: string;
-  geradoEm: string;
   aviso: string;
-  semanas: SemanaEscala[];
-  patamar: Patamar;
+  tipografia: Tipografia;
 }
 
-const PATAMARES: Record<number, [Patamar, Patamar]> = {
-  1: [
-    { local: 15, dirigente: 13, territorio: 13, observacao: 11, letrasDoLocal: 40, letrasDoDirigente: 30, letrasDaObservacao: 40 },
-    { local: 15, dirigente: 13, territorio: 13, observacao: 11, letrasDoLocal: 40, letrasDoDirigente: 30, letrasDaObservacao: 40 },
-  ],
-  2: [
-    { local: 13, dirigente: 11.5, territorio: 11.5, observacao: null, letrasDoLocal: 40, letrasDoDirigente: 30, letrasDaObservacao: 0 },
-    { local: 12, dirigente: 10.5, territorio: 10.5, observacao: null, letrasDoLocal: 40, letrasDoDirigente: 30, letrasDaObservacao: 0 },
-  ],
-  3: [
-    { local: 11, dirigente: 10, territorio: 10, observacao: null, letrasDoLocal: 40, letrasDoDirigente: 30, letrasDaObservacao: 0 },
-    { local: 9, dirigente: 8, territorio: 8, observacao: null, letrasDoLocal: 40, letrasDoDirigente: 30, letrasDaObservacao: 0 },
-  ],
+export interface EscalaSemana extends Cabecalho {
+  semanas: DiaEscala[][];
+}
+
+export interface DomingoEscala {
+  data: string;
+  dia: number;
+  saidas: (SaidaEscala | null)[];
+}
+
+export interface EscalaDomingos extends Cabecalho {
+  colunas: number;
+  domingos: DomingoEscala[];
+}
+
+export const TIPO_SEMANA: Tipografia = {
+  local: 17,
+  dirigente: 14,
+  territorio: 13,
+  observacao: 12,
+  letrasDoLocal: 40,
+  letrasDoDirigente: 30,
+  letrasDaObservacao: 40,
 };
+
+export const TIPO_DOMINGOS: Tipografia = {
+  ...TIPO_SEMANA,
+  local: 24,
+  dirigente: 18,
+  territorio: 16,
+  observacao: 16,
+};
+
+const COLUNAS_MEDIDAS = 4;
+
+function tipoDosDomingos(colunas: number): Tipografia {
+  if (colunas <= COLUNAS_MEDIDAS) return TIPO_DOMINGOS;
+  const reduzir = (tamanho: number) =>
+    Math.floor((tamanho * COLUNAS_MEDIDAS * 2) / colunas) / 2;
+  return {
+    ...TIPO_DOMINGOS,
+    local: reduzir(TIPO_DOMINGOS.local),
+    dirigente: reduzir(TIPO_DOMINGOS.dirigente),
+    territorio: reduzir(TIPO_DOMINGOS.territorio),
+    observacao: reduzir(TIPO_DOMINGOS.observacao),
+  };
+}
+
+function dirigenteDe(
+  id: string | null,
+  nomeDe: Map<string, string>,
+  letras: number,
+): string | null {
+  const nome = id && nomeDe.get(id);
+  return nome ? cortar(nome, letras) : null;
+}
 
 function cortar(texto: string, letras: number): string {
   return texto.length <= letras ? texto : `${texto.slice(0, letras - 1).trimEnd()}…`;
 }
 
-export function patamarDe(semanas: number, densidade: number): Patamar {
-  const nivel = Math.min(Math.max(densidade, 1), 3);
-  return PATAMARES[nivel][semanas >= 6 ? 1 : 0];
+function paraEscala(
+  territorios: Territorio[],
+  publicadores: Publicador[],
+  tipo: Tipografia,
+): (s: Saida) => SaidaEscala {
+  const numeroDe = new Map(territorios.map((t) => [t.id, t.numero]));
+  const nomeDe = new Map(publicadores.map((p) => [p.id, p.nome]));
+  return (s) => ({
+    periodo: s.periodo,
+    local: s.local && cortar(s.local, tipo.letrasDoLocal),
+    dirigente: dirigenteDe(s.publicador_id, nomeDe, tipo.letrasDoDirigente),
+    territorios: s.territorio_ids.flatMap((id) => {
+      const numero = numeroDe.get(id);
+      return numero ? [numero] : [];
+    }),
+    observacao: s.observacao && cortar(s.observacao, tipo.letrasDaObservacao),
+  });
 }
 
-export function escalaDoMes(
+function cabecalho(m: Mes, aviso: string, tipografia: Tipografia): Cabecalho {
+  return {
+    titulo: `${MES_NOME[m.mes - 1]} ${m.ano}`,
+    aviso: aviso.trim(),
+    tipografia,
+  };
+}
+
+export function escalaDaSemana(
   m: Mes,
   saidas: Saida[],
   territorios: Territorio[],
   publicadores: Publicador[],
   aviso: string,
-  hoje: string = hojeISO(),
-): Escala {
-  const numeroDe = new Map(territorios.map((t) => [t.id, t.numero]));
-  const nomeDe = new Map(publicadores.map((p) => [p.id, p.nome]));
+): EscalaSemana {
+  const converter = paraEscala(territorios, publicadores, TIPO_SEMANA);
+  const grade = gradeDoMes(m);
+  const semanas: DiaEscala[][] = [];
+  for (let i = 0; i < grade.length; i += 7) {
+    const dias = grade.slice(i + 1, i + 7).map((data): DiaEscala => {
+      const doMes = mesmoMes(data, m);
+      return {
+        data,
+        dia: diaDe(data),
+        doMes,
+        diaDaSemana: diaDaSemana(data),
+        saidas: doMes ? saidasDoDia(saidas, data).map(converter) : [],
+      };
+    });
+    if (dias.some((d) => d.doMes)) semanas.push(dias);
+  }
+  return { ...cabecalho(m, aviso, TIPO_SEMANA), semanas };
+}
 
-  const porDia = new Map<string, number>();
-  for (const s of saidas) porDia.set(s.data, (porDia.get(s.data) ?? 0) + 1);
-  const patamar = patamarDe(
-    gradeDoMes(m).length / 7,
-    [...porDia.entries()].reduce(
-      (maior, [data, quantas]) => (mesmoMes(data, m) ? Math.max(maior, quantas) : maior),
-      0,
-    ),
-  );
-
-  const dias = gradeDoMes(m).map((data): DiaEscala => {
-    const doMes = mesmoMes(data, m);
-    return {
+export function escalaDosDomingos(
+  m: Mes,
+  saidas: Saida[],
+  territorios: Territorio[],
+  publicadores: Publicador[],
+  aviso: string,
+): EscalaDomingos {
+  const converter = paraEscala(territorios, publicadores, TIPO_DOMINGOS);
+  const doDia = gradeDoMes(m)
+    .filter((data) => diaDaSemana(data) === 0 && mesmoMes(data, m))
+    .map((data) => ({ data, saidas: saidasDoDia(saidas, data).map(converter) }));
+  const colunas = Math.max(1, ...doDia.map((d) => d.saidas.length));
+  return {
+    ...cabecalho(m, aviso, tipoDosDomingos(colunas)),
+    colunas,
+    domingos: doDia.map(({ data, saidas: doDomingo }) => ({
       data,
       dia: diaDe(data),
-      doMes,
-      diaDaSemana: diaDaSemana(data),
-      saidas: doMes
-        ? saidasDoDia(saidas, data).map((s) => ({
-            periodo: s.periodo,
-            local: s.local && cortar(s.local, patamar.letrasDoLocal),
-            dirigente: cortar(
-              s.publicador_id
-                ? (nomeDe.get(s.publicador_id) ?? "a definir")
-                : "a definir",
-              patamar.letrasDoDirigente,
-            ),
-            territorios: s.territorio_ids.flatMap((id) => {
-              const numero = numeroDe.get(id);
-              return numero ? [numero] : [];
-            }),
-            observacao:
-              s.observacao && cortar(s.observacao, patamar.letrasDaObservacao),
-          }))
-        : [],
-    };
-  });
-
-  const semanas: SemanaEscala[] = [];
-  for (let i = 0; i < dias.length; i += 7) semanas.push(dias.slice(i, i + 7));
-
-  return {
-    titulo: `${MES_NOME[m.mes - 1]} ${m.ano}`,
-    geradoEm: dataBR(hoje),
-    aviso: aviso.trim(),
-    semanas,
-    patamar,
+      saidas: Array.from({ length: colunas }, (_, i) => doDomingo[i] ?? null),
+    })),
   };
 }
