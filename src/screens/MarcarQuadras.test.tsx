@@ -6,7 +6,7 @@ import type { EstadoQuadra } from "../map/TerritorioPolygon";
 
 const props: {
   estados?: Record<string, EstadoQuadra>;
-  paradas?: { quadraId: string; lng: number; lat: number }[];
+  paradas?: { id: string; quadraId: string; lng: number; lat: number; observacao: string | null }[];
   onQuadraClick?: (id: string, lngLat: { lng: number; lat: number }) => void;
   onParadaClick?: (id: string) => void;
 } = {};
@@ -19,7 +19,7 @@ vi.mock("../map/BaseMap", () => ({
 vi.mock("../map/TerritorioPolygon", () => ({
   TerritorioPolygon: (p: {
     estados?: Record<string, EstadoQuadra>;
-    paradas?: { quadraId: string; lng: number; lat: number }[];
+    paradas?: { id: string; quadraId: string; lng: number; lat: number; observacao: string | null }[];
     onQuadraClick?: (id: string, lngLat: { lng: number; lat: number }) => void;
     onParadaClick?: (id: string) => void;
   }) => {
@@ -241,7 +241,7 @@ describe("MarcarQuadras", () => {
   });
 
   it("tocar no pino remove o ponto de parada", async () => {
-    const { listParadas, limparParadasDaQuadra } = await import("../lib/quadras");
+    const { listParadas, limparParada } = await import("../lib/quadras");
     vi.mocked(listParadas).mockResolvedValue([
       {
         id: "pino-1",
@@ -261,9 +261,9 @@ describe("MarcarQuadras", () => {
     expect(props.estados?.qc).toBe("andamento");
 
     fireEvent.click(screen.getByRole("button", { name: /paramos aqui/i }));
-    await act(async () => props.onParadaClick?.("qc"));
+    await act(async () => props.onParadaClick?.("pino-1"));
 
-    expect(limparParadasDaQuadra).toHaveBeenCalledWith("t1", "qc");
+    expect(limparParada).toHaveBeenCalledWith("pino-1");
     await waitFor(() => expect(props.estados?.qc).toBeUndefined());
   });
 

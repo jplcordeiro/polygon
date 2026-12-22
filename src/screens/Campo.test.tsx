@@ -152,7 +152,7 @@ describe("Campo", () => {
     vi.mocked(listParadas).mockResolvedValueOnce([
       {
         id: "pino-1",
-        observacao: null,
+        observacao: "casa 120",
         created_at: "2026-07-12T10:00:00Z",
         territorio_id: "t1",
         quadra_id: "quadra-b",
@@ -177,7 +177,7 @@ describe("Campo", () => {
       "quadra-b": "andamento",
     });
     expect(paradasProp).toHaveBeenLastCalledWith([
-      { quadraId: "quadra-b", lng: -43.5, lat: -20.5 },
+      { id: "pino-1", quadraId: "quadra-b", lng: -43.5, lat: -20.5, observacao: "casa 120" },
     ]);
   });
 });

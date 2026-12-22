@@ -8,6 +8,7 @@ import { boundsDeTerritorios, listTerritorios, quadrasDe } from "../lib/territor
 import {
   desmarcarQuadra,
   historicoDaQuadra,
+  limparParada,
   limparParadasDaQuadra,
   listMarcas,
   listParadas,
@@ -111,9 +112,11 @@ export function MarcarQuadras() {
   const feitas = desteDia.size + deOutroDia.size;
   const concluido = quadras.length > 0 && feitas === quadras.length;
   const pinos = [...paradaAtual.values()].flat().map((p) => ({
+    id: p.id,
     quadraId: p.quadra_id,
     lng: p.lng,
     lat: p.lat,
+    observacao: p.observacao,
   }));
 
   const semParada = (lista: Parada[], quadraId: string) =>
@@ -216,12 +219,11 @@ export function MarcarQuadras() {
     else await marcarParada(quadraId, lngLat);
   }
 
-  async function removerPino(quadraId: string) {
-    if (!territorio) return;
+  async function removerPino(id: string) {
     const antes = paradas;
-    setParadas(semParada(paradas, quadraId));
+    setParadas(paradas.filter((p) => p.id !== id));
     try {
-      await limparParadasDaQuadra(territorio.id, quadraId);
+      await limparParada(id);
     } catch {
       setParadas(antes);
       toast.error("Não foi possível remover o ponto. Tente novamente.");
