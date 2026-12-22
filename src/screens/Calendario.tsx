@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft, ChevronRight, FileUp, ImageDown, Plus, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, ImageDown, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   diaDaSemana,
@@ -29,7 +29,6 @@ import { escalaDaSemana, escalaDosDomingos } from "../lib/escala";
 import type { Publicador, Saida, Territorio } from "../lib/types";
 import { TerritorioGlyph } from "./TerritorioGlyph";
 import { SaidaForm } from "./SaidaForm";
-import { ImportarEscala } from "./ImportarEscala";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -90,7 +89,6 @@ export function Calendario() {
   const [editando, setEditando] = useState<Saida | "nova" | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [gerando, setGerando] = useState<"semana" | "domingos" | null>(null);
-  const [importando, setImportando] = useState(false);
 
   const grade = gradeDoMes(mes);
 
@@ -334,10 +332,6 @@ export function Calendario() {
               <Button size="sm" onClick={imagemDosDomingos} disabled={gerando !== null}>
                 <ImageDown aria-hidden="true" />
                 {gerando === "domingos" ? "Gerando…" : "Imagem dos domingos"}
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => setImportando(true)}>
-                <FileUp aria-hidden="true" />
-                Importar escala
               </Button>
             </>
           )}
@@ -746,18 +740,6 @@ export function Calendario() {
           )}
         </SheetContent>
       </Sheet>
-
-      {admin && (
-        <ImportarEscala
-          aberto={importando}
-          mes={mes}
-          publicadores={publicadores}
-          territorios={territorios}
-          existentes={saidas}
-          onFechar={() => setImportando(false)}
-          onImportado={carregar}
-        />
-      )}
     </div>
   );
 }
