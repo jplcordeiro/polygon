@@ -65,14 +65,14 @@ export default function App() {
             )}
           </Route>
           <Route path="/campo/:id" element={<Campo />} />
+          <Route
+            path="/saida/:saidaId/territorio/:territorioId"
+            element={<MarcarQuadras />}
+          />
           {admin && (
             <>
               <Route path="/cadastro" element={<Cadastro />} />
               <Route path="/cadastro/:id" element={<Cadastro />} />
-              <Route
-                path="/saida/:saidaId/territorio/:territorioId"
-                element={<MarcarQuadras />}
-              />
             </>
           )}
           <Route path="*" element={<Navigate to={inicioDe(admin)} replace />} />

@@ -248,7 +248,7 @@ export function Calendario() {
   }
 
   function QuadrasDaSaida({ s }: { s: Saida }) {
-    if (!admin || s.territorio_ids.length === 0) return null;
+    if (s.territorio_ids.length === 0) return null;
     return (
       <ul className="grid gap-1 border-t border-line pt-2.5">
         {s.territorio_ids.map((id) => {
@@ -325,19 +325,21 @@ export function Calendario() {
     <div className="mx-auto grid max-w-300 gap-[clamp(16px,3vw,26px)] px-[clamp(12px,3vw,32px)] pt-[clamp(16px,4vw,36px)] pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-4">
         <div className="nao-imprime flex flex-wrap items-center gap-2">
-          <Button size="sm" onClick={imagemDaSemana} disabled={gerando !== null}>
-            <ImageDown aria-hidden="true" />
-            {gerando === "semana" ? "Gerando…" : "Imagem da semana"}
-          </Button>
-          <Button size="sm" onClick={imagemDosDomingos} disabled={gerando !== null}>
-            <ImageDown aria-hidden="true" />
-            {gerando === "domingos" ? "Gerando…" : "Imagem dos domingos"}
-          </Button>
           {admin && (
-            <Button size="sm" variant="outline" onClick={() => setImportando(true)}>
-              <FileUp aria-hidden="true" />
-              Importar escala
-            </Button>
+            <>
+              <Button size="sm" onClick={imagemDaSemana} disabled={gerando !== null}>
+                <ImageDown aria-hidden="true" />
+                {gerando === "semana" ? "Gerando…" : "Imagem da semana"}
+              </Button>
+              <Button size="sm" onClick={imagemDosDomingos} disabled={gerando !== null}>
+                <ImageDown aria-hidden="true" />
+                {gerando === "domingos" ? "Gerando…" : "Imagem dos domingos"}
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setImportando(true)}>
+                <FileUp aria-hidden="true" />
+                Importar escala
+              </Button>
+            </>
           )}
           <div className="flex items-center rounded-lg border border-line bg-white">
             <Button

@@ -245,7 +245,7 @@ describe("exportar a escala como imagem", () => {
 });
 
 describe("usuário comum", () => {
-  it("vê as saídas sem nenhum controle de edição", async () => {
+  it("vê as saídas e marca quadras, sem editar a escala", async () => {
     const { AdminContext } = await import("../auth/papel");
     render(
       <AdminContext.Provider value={false}>
@@ -259,8 +259,8 @@ describe("usuário comum", () => {
     );
     expect(screen.queryByRole("button", { name: /adicionar saída/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Importar escala/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Imagem da semana" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Imagem dos domingos" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Imagem da semana" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Imagem dos domingos" })).not.toBeInTheDocument();
     expect(screen.getByDisplayValue("Todos os domingos temos duas saídas.")).toHaveAttribute(
       "readonly",
     );
@@ -269,7 +269,10 @@ describe("usuário comum", () => {
     expect(await screen.findByText(/saída\(s\) neste dia/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Editar" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /excluir/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /Nº 6/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Nº 6/ })).toHaveAttribute(
+      "href",
+      "/saida/s1/territorio/t1",
+    );
   });
 });
 
