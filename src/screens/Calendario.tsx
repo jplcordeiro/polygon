@@ -3,8 +3,11 @@ import { Link } from "react-router-dom";
 import { ChevronLeft, ChevronRight, ImageDown, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
+  ABREV_DIA,
+  datasDosGrupos,
   diaDaSemana,
   diaDe,
+  diaDosGrupos,
   DIA_SEMANA,
   excluirSaida,
   gradeDoMes,
@@ -15,8 +18,10 @@ import {
   mesVizinho,
   mesmoMes,
   notaDoMes,
+  PLURAL_DOS_GRUPOS,
   saidasDoDia,
   salvarNota,
+  semanasSemGrupos,
   type Mes,
 } from "../lib/saidas";
 import { listTerritorios, quadrasDe } from "../lib/territorios";
@@ -25,7 +30,7 @@ import { comRodada, listRodadas } from "../lib/rodadas";
 import type { Rodada } from "../lib/types";
 import { listNomesPublicadores } from "../lib/publicadores";
 import { useAdmin, useConta } from "../auth/papel";
-import { escalaDaSemana, escalaDosDomingos } from "../lib/escala";
+import { escalaDaSemana, escalaDosGrupos } from "../lib/escala";
 import type { Publicador, Saida, Territorio } from "../lib/types";
 import { TerritorioGlyph } from "./TerritorioGlyph";
 import { SaidaForm } from "./SaidaForm";
@@ -50,8 +55,6 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
-
-const ABREV_DIA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 
 const WASH = [
   "bg-dia-0",
@@ -88,9 +91,12 @@ export function Calendario() {
   const [diaAberto, setDiaAberto] = useState<string | null>(null);
   const [editando, setEditando] = useState<Saida | "nova" | null>(null);
   const [carregando, setCarregando] = useState(true);
-  const [gerando, setGerando] = useState<"semana" | "domingos" | null>(null);
+  const [gerando, setGerando] = useState<"semana" | "grupos" | null>(null);
 
   const grade = gradeDoMes(mes);
+  const semanas = semanasSemGrupos(mes);
+  const diaDeGrupos = diaDosGrupos(mes);
+  const pluralDosGrupos = PLURAL_DOS_GRUPOS[diaDeGrupos];
 
   async function carregar() {
     const [s, t, p, n, m, r] = await Promise.all([
@@ -133,14 +139,18 @@ export function Calendario() {
     }
   }
 
-  async function compartilhar(qual: "semana" | "domingos", gerarPdf: () => Promise<Blob>) {
+  async function compartilhar(
+    qual: "semana" | "grupos",
+    nome: string,
+    gerarPdf: () => Promise<Blob>,
+  ) {
     setGerando(qual);
     try {
       const { pdfParaPng, entregar } = await import("../pdf/imagem");
       const png = await pdfParaPng(await gerarPdf());
       const mm = String(mes.mes).padStart(2, "0");
       await entregar(
-        new File([png], `escala-${qual}-${mes.ano}-${mm}.png`, { type: "image/png" }),
+        new File([png], `escala-${nome}-${mes.ano}-${mm}.png`, { type: "image/png" }),
       );
     } catch {
       toast.error("Não foi possível gerar a imagem.");
@@ -150,7 +160,7 @@ export function Calendario() {
   }
 
   const imagemDaSemana = () =>
-    compartilhar("semana", async () => {
+    compartilhar("semana", "semana", async () => {
       const [{ pdf }, { EscalaSemanaPdf }] = await Promise.all([
         import("@react-pdf/renderer"),
         import("../pdf/EscalaSemanaPdf"),
@@ -159,14 +169,14 @@ export function Calendario() {
       return pdf(<EscalaSemanaPdf escala={escala} />).toBlob();
     });
 
-  const imagemDosDomingos = () =>
-    compartilhar("domingos", async () => {
-      const [{ pdf }, { EscalaDomingosPdf }] = await Promise.all([
+  const imagemDosGrupos = () =>
+    compartilhar("grupos", diaDeGrupos === 6 ? "sabados" : "domingos", async () => {
+      const [{ pdf }, { EscalaGruposPdf }] = await Promise.all([
         import("@react-pdf/renderer"),
-        import("../pdf/EscalaDomingosPdf"),
+        import("../pdf/EscalaGruposPdf"),
       ]);
-      const escala = escalaDosDomingos(mes, saidas, territorios, publicadores, nota);
-      return pdf(<EscalaDomingosPdf escala={escala} />).toBlob();
+      const escala = escalaDosGrupos(mes, saidas, territorios, publicadores, nota);
+      return pdf(<EscalaGruposPdf escala={escala} />).toBlob();
     });
 
   async function excluir(s: Saida) {
@@ -329,9 +339,9 @@ export function Calendario() {
                 <ImageDown aria-hidden="true" />
                 {gerando === "semana" ? "Gerando…" : "Imagem da semana"}
               </Button>
-              <Button size="sm" onClick={imagemDosDomingos} disabled={gerando !== null}>
+              <Button size="sm" onClick={imagemDosGrupos} disabled={gerando !== null}>
                 <ImageDown aria-hidden="true" />
-                {gerando === "domingos" ? "Gerando…" : "Imagem dos domingos"}
+                {gerando === "grupos" ? "Gerando…" : `Imagem dos ${pluralDosGrupos}`}
               </Button>
             </>
           )}
@@ -386,16 +396,16 @@ export function Calendario() {
       ) : (
         <>
           <div className="hidden grid-cols-6 gap-px overflow-hidden rounded-xl border border-line bg-line font-escala shadow-card sm:grid">
-            {ABREV_DIA.slice(1).map((d) => (
+            {semanas[0].map(diaDaSemana).map((dow) => (
               <div
-                key={d}
+                key={dow}
                 className="bg-white px-2 py-1.5 text-center text-[0.68rem] font-bold uppercase tracking-[0.12em] text-ink-soft"
               >
-                {d}
+                {ABREV_DIA[dow]}
               </div>
             ))}
 
-            {grade.filter((data) => diaDaSemana(data) !== 0).map((data) => {
+            {semanas.flat().map((data) => {
               const dow = diaDaSemana(data);
               if (!mesmoMes(data, mes))
                 return <div key={data} className="min-h-30 bg-mist" />;
@@ -437,57 +447,55 @@ export function Calendario() {
           </div>
 
           <section
-            aria-labelledby="domingos"
+            aria-labelledby="grupos"
             className="hidden overflow-hidden rounded-xl border border-line bg-line font-escala shadow-card sm:grid sm:gap-px"
           >
             <h2
-              id="domingos"
+              id="grupos"
               className="bg-white px-3 py-1.5 text-[0.68rem] font-bold uppercase tracking-[0.12em] text-ocre"
             >
-              Domingos
+              {pluralDosGrupos}
             </h2>
-            {grade
-              .filter((data) => diaDaSemana(data) === 0 && mesmoMes(data, mes))
-              .map((data) => {
-                const doDia = saidasDoDia(saidas, data);
-                const ehHoje = data === hoje;
-                return (
-                  <div
-                    key={data}
+            {datasDosGrupos(mes).map((data) => {
+              const doDia = saidasDoDia(saidas, data);
+              const ehHoje = data === hoje;
+              return (
+                <div
+                  key={data}
+                  className={cn(
+                    "relative flex items-stretch",
+                    WASH[diaDeGrupos],
+                    ehHoje && "ring-2 ring-inset ring-jwblue",
+                  )}
+                >
+                  <button
+                    type="button"
+                    className="nao-imprime absolute inset-0 cursor-pointer"
+                    aria-label={`Saídas de ${diaDe(data)} de ${MES_NOME[Number(data.split("-")[1]) - 1]}`}
+                    onClick={() => setDiaAberto(data)}
+                  />
+                  <span
                     className={cn(
-                      "relative flex items-stretch",
-                      WASH[0],
-                      ehHoje && "ring-2 ring-inset ring-jwblue",
+                      "pointer-events-none relative grid w-16 flex-none place-items-center border-r border-white/70 font-escala-mono text-2xl font-bold tabular-nums",
+                      ehHoje ? "text-jwblue-deep" : "text-ocre",
                     )}
                   >
-                    <button
-                      type="button"
-                      className="nao-imprime absolute inset-0 cursor-pointer"
-                      aria-label={`Saídas de ${diaDe(data)} de ${MES_NOME[Number(data.split("-")[1]) - 1]}`}
-                      onClick={() => setDiaAberto(data)}
-                    />
-                    <span
-                      className={cn(
-                        "pointer-events-none relative grid w-16 flex-none place-items-center border-r border-white/70 font-escala-mono text-2xl font-bold tabular-nums",
-                        ehHoje ? "text-jwblue-deep" : "text-ocre",
-                      )}
-                    >
-                      {diaDe(data)}
-                    </span>
-                    <div className="pointer-events-none relative grid flex-1 grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-x-3 gap-y-2 px-3 py-2.5 text-center">
-                      {doDia.length === 0 ? (
-                        <span className="self-center text-left text-[0.76rem] italic text-ink-soft">
-                          Sem saídas
-                        </span>
-                      ) : (
-                        doDia.map((s) => (
-                          <ResumoSaida key={s.id} s={s} className="border-l pl-3 first:pl-0" />
-                        ))
-                      )}
-                    </div>
+                    {diaDe(data)}
+                  </span>
+                  <div className="pointer-events-none relative grid flex-1 grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-x-3 gap-y-2 px-3 py-2.5 text-center">
+                    {doDia.length === 0 ? (
+                      <span className="self-center text-left text-[0.76rem] italic text-ink-soft">
+                        Sem saídas
+                      </span>
+                    ) : (
+                      doDia.map((s) => (
+                        <ResumoSaida key={s.id} s={s} className="border-l pl-3 first:pl-0" />
+                      ))
+                    )}
                   </div>
-                );
-              })}
+                </div>
+              );
+            })}
           </section>
 
           <ol className="grid gap-2.5 font-escala sm:hidden">
@@ -590,7 +598,7 @@ export function Calendario() {
               onBlur={gravarNota}
               readOnly={!admin}
               rows={2}
-              placeholder="Todos os domingos temos duas saídas, em locais diferentes."
+              placeholder={`Todos os ${pluralDosGrupos} temos saídas em locais diferentes.`}
               className="resize-y border-line bg-white text-[0.88rem] print:border-0 print:bg-transparent print:p-0"
             />
           </section>

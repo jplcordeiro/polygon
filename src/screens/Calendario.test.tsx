@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { Calendario } from "./Calendario";
 
 const { hojeISO } = vi.hoisted(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 22, 12) });
   const hoje = new Date();
   return {
     hojeISO: `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`,
@@ -68,8 +69,8 @@ vi.mock("@react-pdf/renderer", () => ({ pdf: pdfMock }));
 vi.mock("../pdf/EscalaSemanaPdf", () => ({
   EscalaSemanaPdf: ({ escala }: { escala: unknown }) => ({ escala }),
 }));
-vi.mock("../pdf/EscalaDomingosPdf", () => ({
-  EscalaDomingosPdf: ({ escala }: { escala: unknown }) => ({ escala }),
+vi.mock("../pdf/EscalaGruposPdf", () => ({
+  EscalaGruposPdf: ({ escala }: { escala: unknown }) => ({ escala }),
 }));
 const pdfParaPng = vi.fn();
 const entregar = vi.fn();
@@ -242,6 +243,36 @@ describe("exportar a escala como imagem", () => {
       );
     },
   );
+});
+
+describe("virada para os grupos no sábado", () => {
+  it("dezembro/2026 separa os domingos; janeiro/2027, os sábados", async () => {
+    const { listSaidas } = await import("../lib/saidas");
+    entregar.mockReset().mockResolvedValue(undefined);
+    toBlob.mockResolvedValue(new Blob(["%PDF"]));
+    pdfParaPng.mockReset().mockResolvedValue(new Blob(["png"]));
+    montar();
+    expect(await screen.findByRole("heading", { name: "domingos" })).toBeInTheDocument();
+    expect(screen.getByText("sáb")).toBeInTheDocument();
+    expect(screen.queryByText("dom")).not.toBeInTheDocument();
+
+    const [modelo] = await vi.mocked(listSaidas)("", "");
+    vi.mocked(listSaidas).mockResolvedValueOnce([
+      { ...modelo, id: "g1", data: "2027-01-02", local: "Campinho" },
+      { ...modelo, id: "j1", data: "2027-01-03", local: "Todos juntos" },
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Próximo mês" }));
+
+    const secao = await screen.findByRole("region", { name: "sábados" });
+    expect(secao).toHaveTextContent("Campinho");
+    expect(secao).not.toHaveTextContent("Todos juntos");
+    expect(screen.getByText("dom")).toBeInTheDocument();
+    expect(screen.queryByText("sáb")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Imagem dos sábados" }));
+    await waitFor(() => expect(entregar).toHaveBeenCalledTimes(1));
+    expect((entregar.mock.calls[0][0] as File).name).toBe("escala-sabados-2027-01.png");
+  });
 });
 
 describe("usuário comum", () => {

@@ -16,6 +16,8 @@ export const DIA_SEMANA = [
   "sábado",
 ] as const;
 
+export const ABREV_DIA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"] as const;
+
 export const MES_NOME = [
   "Janeiro",
   "Fevereiro",
@@ -70,6 +72,35 @@ export function gradeDoMes(m: Mes): string[] {
   const dias: string[] = [];
   for (let dia = inicio; dia <= fim; dia++) dias.push(iso(m, dia));
   return dias;
+}
+
+const PRIMEIRO_ANO_COM_GRUPOS_NO_SABADO = 2027;
+
+export type DiaDosGrupos = 0 | 6;
+
+export const PLURAL_DOS_GRUPOS: Record<DiaDosGrupos, string> = {
+  0: "domingos",
+  6: "sábados",
+};
+
+export function diaDosGrupos(m: Mes): DiaDosGrupos {
+  return m.ano >= PRIMEIRO_ANO_COM_GRUPOS_NO_SABADO ? 6 : 0;
+}
+
+export function datasDosGrupos(m: Mes): string[] {
+  const dia = diaDosGrupos(m);
+  return gradeDoMes(m).filter((data) => diaDaSemana(data) === dia && mesmoMes(data, m));
+}
+
+export function semanasSemGrupos(m: Mes): string[][] {
+  const dia = diaDosGrupos(m);
+  const grade = gradeDoMes(m);
+  const semanas: string[][] = [];
+  for (let i = 0; i < grade.length; i += 7) {
+    const datas = grade.slice(i, i + 7).filter((data) => diaDaSemana(data) !== dia);
+    if (datas.some((data) => mesmoMes(data, m))) semanas.push(datas);
+  }
+  return semanas;
 }
 
 export function dataBR(data: string): string {

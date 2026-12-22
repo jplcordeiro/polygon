@@ -2,12 +2,13 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import {
   escalaDaSemana,
-  escalaDosDomingos,
-  type EscalaDomingos,
+  escalaDosGrupos,
+  type EscalaGrupos,
   type EscalaSemana,
   type SaidaEscala,
   type Tipografia,
 } from "../lib/escala";
+import { diaDosGrupos } from "../lib/saidas";
 import type { Saida } from "../lib/types";
 import { semLetraSozinha } from "./estilo";
 
@@ -28,9 +29,11 @@ beforeAll(async () => {
 
 const AGOSTO = { ano: 2026, mes: 8 };
 const SETEMBRO = { ano: 2026, mes: 9 };
+const JANEIRO = { ano: 2027, mes: 1 };
 const MESES = [
   ["agosto/2026 (6 semanas)", AGOSTO],
   ["setembro/2026 (5 semanas)", SETEMBRO],
+  ["janeiro/2027 (grupos no sábado)", JANEIRO],
 ] as const;
 
 const LOCAIS = [
@@ -45,18 +48,20 @@ const GRUPOS = [
   "Cartas 18:30",
 ];
 
-function saidasDoMes(m: { ano: number; mes: number }, porDia: (diaDaSemana: number) => number) {
+type PorDia = (diaDaSemana: number, diaDeGrupos: number) => number;
+
+function saidasDoMes(m: { ano: number; mes: number }, porDia: PorDia) {
   const saidas: Saida[] = [];
   for (let dia = 1; dia <= 31; dia++) {
     const d = new Date(m.ano, m.mes - 1, dia);
     if (d.getMonth() !== m.mes - 1) break;
     const data = `${m.ano}-${String(m.mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
-    const quantas = porDia(d.getDay());
+    const quantas = porDia(d.getDay(), diaDosGrupos(m));
     for (let k = 0; k < quantas; k++) {
       saidas.push({
         id: `s-${data}-${k}`,
         data,
-        periodo: k === 0 || d.getDay() === 0 ? "manha" : "tarde",
+        periodo: k === 0 || d.getDay() === diaDosGrupos(m) ? "manha" : "tarde",
         local: LOCAIS[k % LOCAIS.length],
         publicador_id: k === 1 ? null : "p1",
         observacao: GRUPOS[k % GRUPOS.length],
@@ -80,10 +85,10 @@ const PUBLICADORES = [
   { id: "p1", nome: "Kleber Aparecido de Oliveira", telefone: null, created_at: "" },
 ];
 
-const semana = (m: { ano: number; mes: number }, porDia: (d: number) => number) =>
+const semana = (m: { ano: number; mes: number }, porDia: PorDia) =>
   escalaDaSemana(m, saidasDoMes(m, porDia), TERRITORIOS, PUBLICADORES, "Todos os domingos temos quatro saídas.");
-const domingos = (m: { ano: number; mes: number }, porDia: (d: number) => number) =>
-  escalaDosDomingos(m, saidasDoMes(m, porDia), TERRITORIOS, PUBLICADORES, "Todos os domingos temos quatro saídas.");
+const grupos = (m: { ano: number; mes: number }, porDia: PorDia) =>
+  escalaDosGrupos(m, saidasDoMes(m, porDia), TERRITORIOS, PUBLICADORES, "Todos os domingos temos quatro saídas.");
 
 async function analisar(documento: React.ReactElement) {
   const { renderToBuffer } = await import("@react-pdf/renderer");
@@ -103,9 +108,9 @@ async function gerarSemana(e: EscalaSemana) {
   const { EscalaSemanaPdf } = await import("./EscalaSemanaPdf");
   return analisar(<EscalaSemanaPdf escala={e} />);
 }
-async function gerarDomingos(e: EscalaDomingos) {
-  const { EscalaDomingosPdf } = await import("./EscalaDomingosPdf");
-  return analisar(<EscalaDomingosPdf escala={e} />);
+async function gerarGrupos(e: EscalaGrupos) {
+  const { EscalaGruposPdf } = await import("./EscalaGruposPdf");
+  return analisar(<EscalaGruposPdf escala={e} />);
 }
 
 type Peso = { fontWeight: number; fontStyle?: "italic" };
@@ -163,8 +168,8 @@ describe("geração real dos PDFs", () => {
     expect(fontes.every((f) => f.startsWith("AtkinsonHyperlegible"))).toBe(true);
   }, 20000);
 
-  it("os domingos embutem só as fontes Atkinson", async () => {
-    const { fontes } = await gerarDomingos(domingos(AGOSTO, (d) => (d === 0 ? 4 : 0)));
+  it("os grupos embutem só as fontes Atkinson", async () => {
+    const { fontes } = await gerarGrupos(grupos(AGOSTO, (d) => (d === 0 ? 4 : 0)));
     expect(fontes.length).toBeGreaterThan(0);
     expect(fontes.every((f) => f.startsWith("AtkinsonHyperlegible"))).toBe(true);
   }, 20000);
@@ -172,8 +177,8 @@ describe("geração real dos PDFs", () => {
 
 const DENSIDADES = [
   ["uma saída por dia", () => 1],
-  ["domingos com 4", (d: number) => (d === 0 ? 4 : 1)],
-  ["domingos com 6", (d: number) => (d === 0 ? 6 : 1)],
+  ["dia dos grupos com 4", (d: number, g: number) => (d === g ? 4 : 1)],
+  ["dia dos grupos com 6", (d: number, g: number) => (d === g ? 6 : 1)],
   ["2 saídas todo dia", () => 2],
   ["3 saídas todo dia", () => 3],
 ] as const;
@@ -183,8 +188,8 @@ describe.each(MESES)("cada tabela é uma página só: %s", (_nome, mes) => {
     expect((await gerarSemana(semana(mes, porDia))).paginas).toBe(1);
   }, 20000);
 
-  it.each(DENSIDADES)("domingos, %s", async (_d, porDia) => {
-    expect((await gerarDomingos(domingos(mes, porDia))).paginas).toBe(1);
+  it.each(DENSIDADES)("grupos, %s", async (_d, porDia) => {
+    expect((await gerarGrupos(grupos(mes, porDia))).paginas).toBe(1);
   }, 20000);
 });
 
@@ -196,22 +201,22 @@ describe("nenhuma palavra estoura a coluna", () => {
     expect(await estouros(saidas, e.tipografia, colunaUtilSemana, ITALICO)).toEqual([]);
   });
 
-  it.each([5, 6])("nos domingos, com %i saídas lado a lado", async (quantas) => {
-    const { colunaUtilDomingos } = await import("./estilo");
-    const e = domingos(AGOSTO, (d) => (d === 0 ? quantas : 0));
+  it.each([5, 6])("nos grupos, com %i saídas lado a lado", async (quantas) => {
+    const { colunaUtilGrupos } = await import("./estilo");
+    const e = grupos(AGOSTO, (d) => (d === 0 ? quantas : 0));
     expect(e.colunas).toBe(quantas);
-    const saidas = e.domingos.flatMap((d) => d.saidas).filter((s) => s !== null);
-    expect(await estouros(saidas, e.tipografia, colunaUtilDomingos(e.colunas), NORMAL)).toEqual(
+    const saidas = e.dias.flatMap((d) => d.saidas).filter((s) => s !== null);
+    expect(await estouros(saidas, e.tipografia, colunaUtilGrupos(e.colunas), NORMAL)).toEqual(
       [],
     );
   });
 
-  it("nos domingos, com 4 saídas lado a lado", async () => {
-    const { colunaUtilDomingos } = await import("./estilo");
-    const e = domingos(AGOSTO, (d) => (d === 0 ? 4 : 0));
+  it("nos grupos, com 4 saídas lado a lado", async () => {
+    const { colunaUtilGrupos } = await import("./estilo");
+    const e = grupos(AGOSTO, (d) => (d === 0 ? 4 : 0));
     expect(e.colunas).toBe(4);
-    const saidas = e.domingos.flatMap((d) => d.saidas).filter((s) => s !== null);
-    expect(await estouros(saidas, e.tipografia, colunaUtilDomingos(e.colunas), NORMAL)).toEqual(
+    const saidas = e.dias.flatMap((d) => d.saidas).filter((s) => s !== null);
+    expect(await estouros(saidas, e.tipografia, colunaUtilGrupos(e.colunas), NORMAL)).toEqual(
       [],
     );
   });
