@@ -11,7 +11,7 @@ import {
 import type { Saida } from "../lib/types";
 import { semLetraSozinha } from "./estilo";
 
-const RAIZ = new URL("../../", import.meta.url).pathname.replace(/\/$/, "");
+const RAIZ = decodeURIComponent(new URL("../../", import.meta.url).pathname).replace(/\/$/, "");
 
 beforeAll(async () => {
   const { Font } = await import("@react-pdf/renderer");
