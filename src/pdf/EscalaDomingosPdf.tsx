@@ -1,13 +1,17 @@
 import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import type { DomingoEscala, EscalaDomingos, SaidaEscala, Tipografia } from "../lib/escala";
-import { BORDA, COR, MATIZ, base, colunaUtil, rotuloTerritorios, semLetraSozinha } from "./estilo";
+import {
+  BORDA,
+  COR,
+  LARGURA_DOMINGOS,
+  MATIZ,
+  PADDING_DOMINGOS as PADDING,
+  base,
+  rotuloTerritorios,
+  semLetraSozinha,
+} from "./estilo";
 import { registrarFontes } from "./fontes";
 import { Rodape } from "./Rodape";
-
-export const LARGURA_DOMINGOS = 842;
-const PADDING = 6;
-export const colunaUtilDomingos = (colunas: number) =>
-  colunaUtil(LARGURA_DOMINGOS, colunas, PADDING);
 
 const estilos = StyleSheet.create({
   domingo: {

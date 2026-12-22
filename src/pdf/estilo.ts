@@ -24,9 +24,18 @@ export const COR = {
   mist: "#eceff3",
 };
 
-export function colunaUtil(largura: number, colunas: number, padding: number): number {
+export const LARGURA_SEMANA = 842;
+export const LARGURA_DOMINGOS = 842;
+export const PADDING_SEMANA = 3;
+export const PADDING_DOMINGOS = 6;
+
+function colunaUtil(largura: number, colunas: number, padding: number): number {
   return (largura - 2 * MARGEM - BORDA) / colunas - BORDA - 2 * padding;
 }
+
+export const colunaUtilSemana = colunaUtil(LARGURA_SEMANA, 6, PADDING_SEMANA);
+export const colunaUtilDomingos = (colunas: number) =>
+  colunaUtil(LARGURA_DOMINGOS, colunas, PADDING_DOMINGOS);
 
 export function semLetraSozinha(texto: string): string {
   return texto.replace(/(^|\s)(\S{1,6}) (\S{1,2})$/, "$1$2\u00a0$3");

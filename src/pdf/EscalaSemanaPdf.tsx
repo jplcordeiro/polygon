@@ -1,12 +1,17 @@
 import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import type { DiaEscala, EscalaSemana, SaidaEscala, Tipografia } from "../lib/escala";
-import { BORDA, COR, MATIZ, base, colunaUtil, rotuloTerritorios, semLetraSozinha } from "./estilo";
+import {
+  BORDA,
+  COR,
+  LARGURA_SEMANA,
+  MATIZ,
+  PADDING_SEMANA as PADDING,
+  base,
+  rotuloTerritorios,
+  semLetraSozinha,
+} from "./estilo";
 import { MONO, registrarFontes } from "./fontes";
 import { Rodape } from "./Rodape";
-
-export const LARGURA_SEMANA = 842;
-const PADDING = 3;
-export const colunaUtilSemana = colunaUtil(LARGURA_SEMANA, 6, PADDING);
 
 const ABREV_DIA = ["seg", "ter", "qua", "qui", "sex", "sáb"];
 

@@ -189,14 +189,14 @@ describe.each(MESES)("cada tabela é uma página só: %s", (_nome, mes) => {
 
 describe("nenhuma palavra estoura a coluna", () => {
   it("na semana", async () => {
-    const { colunaUtilSemana } = await import("./EscalaSemanaPdf");
+    const { colunaUtilSemana } = await import("./estilo");
     const e = semana(AGOSTO, () => 3);
     const saidas = e.semanas.flat().flatMap((d) => d.saidas);
     expect(await estouros(saidas, e.tipografia, colunaUtilSemana, ITALICO)).toEqual([]);
   });
 
   it("nos domingos, com 4 saídas lado a lado", async () => {
-    const { colunaUtilDomingos } = await import("./EscalaDomingosPdf");
+    const { colunaUtilDomingos } = await import("./estilo");
     const e = domingos(AGOSTO, (d) => (d === 0 ? 4 : 0));
     expect(e.colunas).toBe(4);
     const saidas = e.domingos.flatMap((d) => d.saidas).filter((s) => s !== null);
