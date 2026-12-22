@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   listMarcas,
   listParadas,
@@ -8,6 +8,11 @@ import {
   paradaAtualDe,
   quadrasFeitasDe,
   progressoDe,
+  bloqueioDeParada,
+  substituidasPor,
+  pararEm,
+  limparParada,
+  limparParadasDaQuadra,
 } from "./quadras";
 import type { Marca, Parada } from "./quadras";
 import type { EmRodada } from "./rodadas";
@@ -20,7 +25,16 @@ const linhas: Record<string, unknown[]> = {
   ponto_parada: [],
 };
 const selects: string[] = [];
+const escritas: { tabela: string; op: string; filtros: [string, string, unknown][]; valor?: unknown }[] = [];
 const faixas: Record<string, [number, number][]> = {};
+const ordens: Record<string, string[]> = {};
+let insertFalha = false;
+let deleteFalha = false;
+
+afterEach(() => {
+  insertFalha = false;
+  deleteFalha = false;
+});
 
 vi.mock("./supabase", async (orig) => {
   const actual = await (orig() as Promise<Record<string, unknown>>);
@@ -34,8 +48,9 @@ vi.mock("./supabase", async (orig) => {
             data: linhas[tabela],
             error: null,
           });
+          ordens[tabela] = [];
           const consulta = {
-            order: () => consulta,
+            order: (coluna: string) => (ordens[tabela].push(coluna), consulta),
             range: (de: number, ate: number) => {
               (faixas[tabela] ??= []).push([de, ate]);
               return resposta;
@@ -43,6 +58,33 @@ vi.mock("./supabase", async (orig) => {
             then: resposta.then.bind(resposta),
           };
           return consulta;
+        },
+        delete: () => {
+          const registro = { tabela, op: "delete", filtros: [] as [string, string, unknown][] };
+          escritas.push(registro);
+          const resposta = Promise.resolve({ error: deleteFalha ? new Error("rede") : null });
+          const consulta = {
+            eq: (col: string, v: unknown) => (registro.filtros.push(["eq", col, v]), consulta),
+            in: (col: string, v: unknown) => (registro.filtros.push(["in", col, v]), consulta),
+            then: resposta.then.bind(resposta),
+          };
+          return consulta;
+        },
+        insert: (valor: Record<string, unknown>) => {
+          escritas.push({ tabela, op: "insert", filtros: [], valor });
+          return {
+            select: () => ({
+              single: () =>
+                Promise.resolve(
+                  insertFalha
+                    ? { data: null, error: new Error("rede") }
+                    : {
+                        data: { ...valor, id: "novo", created_at: "2026-07-12T10:00:00Z" },
+                        error: null,
+                      },
+                ),
+            }),
+          };
         },
       }),
     },
@@ -91,7 +133,11 @@ const marca = (quadra_id: string, data: string, saida_id = "s1"): Marca => ({
   publicador_id: null,
 });
 
+let proximoPino = 0;
 const parada = (quadra_id: string, data: string, saida_id = "s1"): Parada => ({
+  id: `p${++proximoPino}`,
+  observacao: null,
+  created_at: `${data}T10:00:${String(proximoPino % 60).padStart(2, "0")}Z`,
   saida_id,
   territorio_id: "t1",
   quadra_id,
@@ -290,6 +336,16 @@ describe("progressoDe", () => {
     });
   });
 
+  it("emAndamento conta quadras, não pinos", () => {
+    const t = territorio(["a", "b", "c"]);
+    const paradas = [
+      parada("b", "2026-07-12"),
+      parada("b", "2026-07-12"),
+      parada("c", "2026-07-12"),
+    ];
+    expect(progressoDe(t, [], paradas).emAndamento).toBe(2);
+  });
+
   it("conta como em andamento o pino de uma quadra ainda não feita", () => {
     const t = territorio(["a", "b", "c"]);
     const marcas = [marca("a", "2026-07-12")];
@@ -304,6 +360,27 @@ describe("progressoDe", () => {
 });
 
 describe("listParadas", () => {
+  it("lê id, observação e created_at de cada pino", async () => {
+    linhas.ponto_parada = [];
+    linhas.saida = [];
+    selects.length = 0;
+
+    await listParadas();
+
+    expect(selects).toContain(
+      "ponto_parada: id, territorio_id, quadra_id, saida_id, lng, lat, observacao, created_at",
+    );
+  });
+
+  it("ordena ponto_parada por uma chave única, para a paginação não pular nem repetir pinos", async () => {
+    linhas.ponto_parada = [];
+    linhas.saida = [];
+
+    await listParadas();
+
+    expect(ordens.ponto_parada).toContain("id");
+  });
+
   it("pagina ponto_parada para não parar no teto de linhas do PostgREST", async () => {
     linhas.ponto_parada = [];
     linhas.saida = [];
@@ -316,7 +393,16 @@ describe("listParadas", () => {
 
   it("traz data, local e dirigente do pino a partir da saída dele", async () => {
     linhas.ponto_parada = [
-      { territorio_id: "t1", quadra_id: "qa", saida_id: "s1", lng: -46.1, lat: -23.2 },
+      {
+        id: "p1",
+        territorio_id: "t1",
+        quadra_id: "qa",
+        saida_id: "s1",
+        lng: -46.1,
+        lat: -23.2,
+        observacao: "casa 120",
+        created_at: "2026-07-12T10:00:00Z",
+      },
     ];
     linhas.saida = [
       { id: "s1", data: "2026-07-12", local: "Gruta da Ilha", publicador_id: "p1" },
@@ -324,6 +410,9 @@ describe("listParadas", () => {
 
     expect(await listParadas()).toEqual([
       {
+        id: "p1",
+        observacao: "casa 120",
+        created_at: "2026-07-12T10:00:00Z",
         territorio_id: "t1",
         quadra_id: "qa",
         saida_id: "s1",
@@ -367,6 +456,31 @@ describe("paradasDaRodada", () => {
 });
 
 describe("paradaAtualDe", () => {
+  it("dois pinos da mesma saída na mesma quadra contam os dois", () => {
+    const t = territorio(["a", "b"]);
+    const atual = paradaAtualDe(t, [], [parada("b", "2026-07-12"), parada("b", "2026-07-12")]);
+    expect(atual.get("b")).toHaveLength(2);
+  });
+
+  it("pinos de duas saídas: só valem os da saída mais recente", () => {
+    const t = territorio(["a", "b"]);
+    const atual = paradaAtualDe(t, [], [
+      parada("b", "2026-07-10", "s1"),
+      parada("b", "2026-07-12", "s2"),
+      parada("b", "2026-07-12", "s2"),
+    ]);
+    expect(atual.get("b")?.map((p) => p.saida_id)).toEqual(["s2", "s2"]);
+  });
+
+  it("duas saídas no mesmo dia: os pinos se somam", () => {
+    const t = territorio(["a", "b"]);
+    const atual = paradaAtualDe(t, [], [
+      parada("b", "2026-07-12", "s1"),
+      parada("b", "2026-07-12", "s2"),
+    ]);
+    expect(atual.get("b")?.map((p) => p.saida_id)).toEqual(["s1", "s2"]);
+  });
+
   it("devolve o pino de uma quadra ainda não feita", () => {
     const t = territorio(["a", "b"]);
     const atual = paradaAtualDe(t, [], [parada("b", "2026-07-12")]);
@@ -376,7 +490,7 @@ describe("paradaAtualDe", () => {
   it("exclui o pino de uma quadra que já está feita (feita vence)", () => {
     const t = territorio(["a", "b"]);
     const atual = paradaAtualDe(t, [marca("b", "2026-07-12")], [parada("b", "2026-07-12")]);
-    expect(atual.size).toBe(0);
+    expect(atual.get("b")).toBeUndefined();
   });
 
   it("exclui o pino de uma saída anterior à linha de corte", () => {
@@ -389,5 +503,108 @@ describe("paradaAtualDe", () => {
     const t = territorio(["a"]);
     const atual = paradaAtualDe(t, [], [parada("sumiu", "2026-07-12")]);
     expect(atual.size).toBe(0);
+  });
+});
+
+describe("bloqueioDeParada", () => {
+  const t = territorio(["a", "b"]);
+  const maisNovo = parada("b", "2026-07-12", "s2");
+
+  it("acusa o pino de uma saída posterior na mesma quadra", () => {
+    expect(bloqueioDeParada(t, [], [maisNovo], "b", { id: "s1", data: "2026-07-10" })).toBe(
+      maisNovo,
+    );
+  });
+
+  it("não bloqueia a saída do mesmo dia nem uma mais nova", () => {
+    expect(bloqueioDeParada(t, [], [maisNovo], "b", { id: "s3", data: "2026-07-12" })).toBeNull();
+    expect(bloqueioDeParada(t, [], [maisNovo], "b", { id: "s4", data: "2026-07-15" })).toBeNull();
+  });
+
+  it("não bloqueia outra quadra", () => {
+    expect(bloqueioDeParada(t, [], [maisNovo], "a", { id: "s1", data: "2026-07-10" })).toBeNull();
+  });
+});
+
+describe("substituidasPor", () => {
+  it("devolve os pinos da quadra vindos de saídas anteriores, e só eles", () => {
+    const antigo = parada("b", "2026-07-10", "s1");
+    const mesmoDia = parada("b", "2026-07-12", "s2");
+    const outraQuadra = parada("a", "2026-07-01", "s1");
+    expect(
+      substituidasPor([antigo, mesmoDia, outraQuadra], "t1", "b", "2026-07-12"),
+    ).toEqual([antigo.id]);
+  });
+});
+
+describe("escrita de pinos", () => {
+  it("pararEm apaga os pinos substituídos e insere o novo com a observação", async () => {
+    escritas.length = 0;
+
+    const nova = await pararEm("s2", "t1", "b", -46, -23, "casa 120", ["p-velho"]);
+
+    expect(escritas).toEqual([
+      {
+        tabela: "ponto_parada",
+        op: "insert",
+        filtros: [],
+        valor: {
+          saida_id: "s2",
+          territorio_id: "t1",
+          quadra_id: "b",
+          lng: -46,
+          lat: -23,
+          observacao: "casa 120",
+        },
+      },
+      { tabela: "ponto_parada", op: "delete", filtros: [["in", "id", ["p-velho"]]] },
+    ]);
+    expect(nova).toMatchObject({ id: "novo", observacao: "casa 120" });
+  });
+
+  it("pararEm não apaga os pinos antigos quando o novo não foi gravado", async () => {
+    escritas.length = 0;
+    insertFalha = true;
+
+    await expect(pararEm("s2", "t1", "b", -46, -23, null, ["p-velho"])).rejects.toThrow();
+
+    expect(escritas.map((e) => e.op)).toEqual(["insert"]);
+  });
+
+  it("pararEm devolve o pino gravado mesmo se a limpeza dos antigos falhar", async () => {
+    deleteFalha = true;
+
+    const nova = await pararEm("s2", "t1", "b", -46, -23, null, ["p-velho"]);
+
+    expect(nova).toMatchObject({ id: "novo" });
+  });
+
+  it("pararEm sem nada a substituir não apaga nada", async () => {
+    escritas.length = 0;
+    await pararEm("s2", "t1", "b", -46, -23, null, []);
+    expect(escritas.map((e) => e.op)).toEqual(["insert"]);
+  });
+
+  it("limparParada apaga pelo id", async () => {
+    escritas.length = 0;
+    await limparParada("p-1");
+    expect(escritas).toEqual([
+      { tabela: "ponto_parada", op: "delete", filtros: [["eq", "id", "p-1"]] },
+    ]);
+  });
+
+  it("limparParadasDaQuadra apaga todos os pinos da quadra", async () => {
+    escritas.length = 0;
+    await limparParadasDaQuadra("t1", "b");
+    expect(escritas).toEqual([
+      {
+        tabela: "ponto_parada",
+        op: "delete",
+        filtros: [
+          ["eq", "territorio_id", "t1"],
+          ["eq", "quadra_id", "b"],
+        ],
+      },
+    ]);
   });
 });

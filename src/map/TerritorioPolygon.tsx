@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Source, Layer, Popup, Marker, useMap } from "react-map-gl/mapbox";
-import { MapPin } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { featureCollectionDe } from "../lib/territorios";
 import { HistoricoQuadra } from "./HistoricoQuadra";
+import { PinoParada } from "./PinoParada";
 import type { PassagemQuadra } from "../lib/quadras";
 import type { Limites } from "../lib/types";
 
@@ -32,6 +31,14 @@ const porEstado = (
 
 const FILL_ID = "territorio-fill";
 
+export interface Pino {
+  id: string;
+  quadraId: string;
+  lng: number;
+  lat: number;
+  observacao: string | null;
+}
+
 const TEMPO_TOQUE_LONGO = 450;
 
 interface Aberto {
@@ -50,13 +57,14 @@ export function TerritorioPolygon({
 }: {
   limites: Limites;
   estados?: Record<string, EstadoQuadra>;
-  paradas?: { quadraId: string; lng: number; lat: number }[];
+  paradas?: Pino[];
   onQuadraClick?: (quadraId: string, lngLat: { lng: number; lat: number }) => void;
-  onParadaClick?: (quadraId: string) => void;
+  onParadaClick?: (id: string) => void;
   historicoDe?: (quadraId: string) => PassagemQuadra[];
 }) {
   const { current: map } = useMap();
   const [aberto, setAberto] = useState<Aberto | null>(null);
+  const [notaAberta, setNotaAberta] = useState<Pino | null>(null);
   const toqueLongo = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abriuNoToque = useRef(false);
   const base = featureCollectionDe(limites);
@@ -90,6 +98,7 @@ export function TerritorioPolygon({
         return;
       }
       setAberto(null);
+      setNotaAberta(null);
       const id = quadraDe(e);
       if (id && onQuadraClick)
         onQuadraClick(id, { lng: e.lngLat.lng, lat: e.lngLat.lat });
@@ -163,29 +172,42 @@ export function TerritorioPolygon({
 
       {paradas?.map((p) => (
         <Marker
-          key={p.quadraId}
+          key={p.id}
           longitude={p.lng}
           latitude={p.lat}
           anchor="bottom"
-          onClick={
-            onParadaClick
-              ? (e) => {
-                  e.originalEvent.stopPropagation();
-                  onParadaClick(p.quadraId);
-                }
-              : undefined
-          }
+          onClick={(e) => {
+            e.originalEvent.stopPropagation();
+            if (onParadaClick) onParadaClick(p.id);
+            else if (p.observacao) {
+              setAberto(null);
+              setNotaAberta(p);
+            }
+          }}
         >
-          <div
-            className={cn(
-              "grid size-6 place-items-center rounded-full border-2 border-white bg-ocre text-white shadow-card",
-              onParadaClick && "cursor-pointer",
-            )}
-          >
-            <MapPin className="size-3.5" aria-hidden="true" />
-          </div>
+          <PinoParada
+            observacao={p.observacao}
+            clicavel={Boolean(onParadaClick || p.observacao)}
+          />
         </Marker>
       ))}
+
+      {notaAberta && (
+        <Popup
+          longitude={notaAberta.lng}
+          latitude={notaAberta.lat}
+          closeButton={false}
+          closeOnClick={false}
+          offset={30}
+          maxWidth="16rem"
+          onClose={() => setNotaAberta(null)}
+        >
+          <div className="grid gap-1">
+            <span className="text-[0.72rem] font-semibold text-ocre">Paramos aqui</span>
+            <p className="text-[0.9rem] leading-snug text-ink">{notaAberta.observacao}</p>
+          </div>
+        </Popup>
+      )}
 
       {aberto && historicoDe && (
         <Popup

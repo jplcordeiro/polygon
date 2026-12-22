@@ -25,8 +25,12 @@ export default defineConfig(({ mode }) => ({
       workbox: {
         globIgnores: [
           "**/react-pdf*.js",
-          "**/EscalaPdf*.js",
+          "**/Escala*Pdf*.js",
           "**/fontes*.js",
+          "**/Rodape*.js",
+          "**/pdf-*.js",
+          "**/pdf.worker*",
+          "**/imagem*.js",
         ],
       },
       manifest: {

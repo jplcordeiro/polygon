@@ -6,7 +6,7 @@ import type { EstadoQuadra } from "../map/TerritorioPolygon";
 
 const props: {
   estados?: Record<string, EstadoQuadra>;
-  paradas?: { quadraId: string; lng: number; lat: number }[];
+  paradas?: { id: string; quadraId: string; lng: number; lat: number; observacao: string | null }[];
   onQuadraClick?: (id: string, lngLat: { lng: number; lat: number }) => void;
   onParadaClick?: (id: string) => void;
 } = {};
@@ -19,7 +19,7 @@ vi.mock("../map/BaseMap", () => ({
 vi.mock("../map/TerritorioPolygon", () => ({
   TerritorioPolygon: (p: {
     estados?: Record<string, EstadoQuadra>;
-    paradas?: { quadraId: string; lng: number; lat: number }[];
+    paradas?: { id: string; quadraId: string; lng: number; lat: number; observacao: string | null }[];
     onQuadraClick?: (id: string, lngLat: { lng: number; lat: number }) => void;
     onParadaClick?: (id: string) => void;
   }) => {
@@ -87,6 +87,7 @@ vi.mock("../lib/quadras", async (importOriginal) => ({
   desmarcarQuadra: vi.fn().mockResolvedValue(undefined),
   pararEm: vi.fn().mockResolvedValue(undefined),
   limparParada: vi.fn().mockResolvedValue(undefined),
+  limparParadasDaQuadra: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("../lib/publicadores", () => ({
@@ -102,6 +103,31 @@ vi.mock("sonner", () => ({
     error: vi.fn(),
   },
 }));
+
+const pino = (over: Partial<import("../lib/quadras").Parada> = {}) => ({
+  id: "pino-1",
+  observacao: null,
+  created_at: "2026-07-12T10:00:00Z",
+  territorio_id: "t1",
+  quadra_id: "qc",
+  saida_id: "s1",
+  lng: -45.5,
+  lat: -22.5,
+  data: "2026-07-12",
+  local: null,
+  publicador_id: null,
+  ...over,
+});
+
+async function largarPino(quadraId: string, lngLat: { lng: number; lat: number }, texto?: string) {
+  fireEvent.click(screen.getByRole("button", { name: /paramos aqui/i }));
+  await act(async () => props.onQuadraClick?.(quadraId, lngLat));
+  if (texto !== undefined)
+    fireEvent.change(screen.getByLabelText(/observação \(opcional\)/i), {
+      target: { value: texto },
+    });
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Salvar" })));
+}
 
 async function renderTela() {
   render(
@@ -125,12 +151,25 @@ vi.mock("../lib/rodadas", async (orig) => ({
 
 describe("MarcarQuadras", () => {
   beforeEach(async () => {
-    const { listMarcas, listParadas, marcarQuadra, desmarcarQuadra, pararEm, limparParada } =
+    const { listMarcas, listParadas, marcarQuadra, desmarcarQuadra, pararEm, limparParada, limparParadasDaQuadra } =
       await import("../lib/quadras");
     vi.mocked(marcarQuadra).mockClear();
     vi.mocked(desmarcarQuadra).mockClear();
-    vi.mocked(pararEm).mockClear();
+    vi.mocked(pararEm).mockReset();
+    vi.mocked(pararEm).mockImplementation(
+      async (saida_id, territorio_id, quadra_id, lng, lat, observacao) => ({
+        id: "novo",
+        saida_id,
+        territorio_id,
+        quadra_id,
+        lng,
+        lat,
+        observacao,
+        created_at: "2026-07-12T11:00:00Z",
+      }),
+    );
     vi.mocked(limparParada).mockClear();
+    vi.mocked(limparParadasDaQuadra).mockClear();
     vi.mocked(listParadas).mockResolvedValue([]);
     vi.mocked(listMarcas).mockResolvedValue([
       {
@@ -217,12 +256,9 @@ describe("MarcarQuadras", () => {
     const { pararEm } = await import("../lib/quadras");
     await renderTela();
 
-    fireEvent.click(screen.getByRole("button", { name: /paramos aqui/i }));
-    await act(async () =>
-      props.onQuadraClick?.("qc", { lng: -45.5, lat: -22.5 }),
-    );
+    await largarPino("qc", { lng: -45.5, lat: -22.5 });
 
-    expect(pararEm).toHaveBeenCalledWith("s1", "t1", "qc", -45.5, -22.5);
+    expect(pararEm).toHaveBeenCalledWith("s1", "t1", "qc", -45.5, -22.5, null, []);
     await waitFor(() => expect(props.estados?.qc).toBe("andamento"));
   });
 
@@ -230,42 +266,131 @@ describe("MarcarQuadras", () => {
     const { pararEm, desmarcarQuadra } = await import("../lib/quadras");
     await renderTela();
 
-    fireEvent.click(screen.getByRole("button", { name: /paramos aqui/i }));
-    await act(async () => props.onQuadraClick?.("qa", { lng: -46, lat: -23 }));
+    await largarPino("qa", { lng: -46, lat: -23 });
 
-    expect(pararEm).toHaveBeenCalledWith("s1", "t1", "qa", -46, -23);
+    expect(pararEm).toHaveBeenCalledWith("s1", "t1", "qa", -46, -23, null, []);
     expect(desmarcarQuadra).toHaveBeenCalledWith("s1", "t1", "qa");
     await waitFor(() => expect(props.estados?.qa).toBe("andamento"));
   });
 
-  it("tocar no pino remove o ponto de parada", async () => {
-    const { listParadas, limparParada } = await import("../lib/quadras");
-    vi.mocked(listParadas).mockResolvedValue([
-      {
-        territorio_id: "t1",
-        quadra_id: "qc",
-        saida_id: "s1",
-        lng: -45.5,
-        lat: -22.5,
-        data: "2026-07-12",
-        local: null,
-        publicador_id: null,
-      },
-    ]);
+  it("pôr o segundo pino na mesma quadra mantém o primeiro", async () => {
+    const { listParadas, pararEm } = await import("../lib/quadras");
+    vi.mocked(listParadas).mockResolvedValue([pino()]);
     await renderTela();
-    expect(props.estados?.qc).toBe("andamento");
+
+    await largarPino("qc", { lng: -45.4, lat: -22.4 });
+
+    expect(pararEm).toHaveBeenCalledWith("s1", "t1", "qc", -45.4, -22.4, null, []);
+    await waitFor(() =>
+      expect(props.paradas?.filter((p) => p.quadraId === "qc")).toHaveLength(2),
+    );
+  });
+
+  it("a observação digitada vai para pararEm, sem espaços nas pontas", async () => {
+    const { pararEm } = await import("../lib/quadras");
+    await renderTela();
+
+    await largarPino("qc", { lng: -45.5, lat: -22.5 }, "  casa 120 ");
+
+    expect(pararEm).toHaveBeenCalledWith("s1", "t1", "qc", -45.5, -22.5, "casa 120", []);
+    await waitFor(() =>
+      expect(props.paradas).toEqual([
+        expect.objectContaining({ quadraId: "qc", observacao: "casa 120" }),
+      ]),
+    );
+  });
+
+  it("cancelar não grava o pino", async () => {
+    const { pararEm } = await import("../lib/quadras");
+    await renderTela();
 
     fireEvent.click(screen.getByRole("button", { name: /paramos aqui/i }));
-    await act(async () => props.onParadaClick?.("qc"));
+    await act(async () => props.onQuadraClick?.("qc", { lng: -45.5, lat: -22.5 }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
 
-    expect(limparParada).toHaveBeenCalledWith("t1", "qc");
+    expect(pararEm).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText(/observação \(opcional\)/i)).not.toBeInTheDocument();
+    expect(props.estados?.qc).toBeUndefined();
+  });
+
+  it("o pino de uma saída anterior é substituído pelo novo", async () => {
+    const { listParadas, pararEm } = await import("../lib/quadras");
+    vi.mocked(listParadas).mockResolvedValue([
+      pino({ id: "pino-velho", saida_id: "s0", data: "2026-07-05" }),
+    ]);
+    await renderTela();
+
+    await largarPino("qc", { lng: -45.4, lat: -22.4 });
+
+    expect(pararEm).toHaveBeenCalledWith("s1", "t1", "qc", -45.4, -22.4, null, ["pino-velho"]);
+    await waitFor(() => expect(props.paradas?.map((p) => p.id)).toEqual(["novo"]));
+  });
+
+  it("saída mais antiga não pode pôr pino onde há pino mais novo", async () => {
+    const { listParadas, pararEm } = await import("../lib/quadras");
+    vi.mocked(listParadas).mockResolvedValue([
+      pino({ saida_id: "s9", data: "2026-07-20" }),
+    ]);
+    await renderTela();
+
+    fireEvent.click(screen.getByRole("button", { name: /paramos aqui/i }));
+    await act(async () => props.onQuadraClick?.("qc", { lng: -45.5, lat: -22.5 }));
+
+    expect(toastInfo).toHaveBeenCalledWith(
+      "Esta quadra já tem ponto de parada da saída de 20/07.",
+    );
+    expect(screen.queryByLabelText(/observação \(opcional\)/i)).not.toBeInTheDocument();
+    expect(pararEm).not.toHaveBeenCalled();
+  });
+
+  it("tocar no pino mostra a nota, e Remover apaga pelo id", async () => {
+    const { listParadas, limparParada } = await import("../lib/quadras");
+    vi.mocked(listParadas).mockResolvedValue([pino({ observacao: "casa 120" })]);
+    await renderTela();
+
+    await act(async () => props.onParadaClick?.("pino-1"));
+
+    expect(screen.getByText("casa 120")).toBeInTheDocument();
+    expect(limparParada).not.toHaveBeenCalled();
+
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Remover" })));
+
+    expect(limparParada).toHaveBeenCalledWith("pino-1");
     await waitFor(() => expect(props.estados?.qc).toBeUndefined());
   });
 
-  it("no modo feita, marcar uma quadra que tinha pino limpa o pino", async () => {
-    const { listParadas, marcarQuadra, limparParada } = await import("../lib/quadras");
+  it("o pino que ainda está sendo gravado não abre para remover", async () => {
+    const { pararEm, limparParada } = await import("../lib/quadras");
+    vi.mocked(pararEm).mockImplementation(() => new Promise(() => {}));
+    await renderTela();
+
+    await largarPino("qc", { lng: -45.5, lat: -22.5 }, "casa 120");
+    const provisorio = props.paradas?.find((p) => p.quadraId === "qc");
+    expect(provisorio).toBeDefined();
+
+    await act(async () => props.onParadaClick?.(provisorio!.id));
+
+    expect(screen.queryByRole("button", { name: "Remover" })).not.toBeInTheDocument();
+    expect(limparParada).not.toHaveBeenCalled();
+  });
+
+  it("pino sem nota mostra que não há observação", async () => {
+    const { listParadas } = await import("../lib/quadras");
+    vi.mocked(listParadas).mockResolvedValue([pino()]);
+    await renderTela();
+
+    await act(async () => props.onParadaClick?.("pino-1"));
+
+    expect(screen.getByText("Sem observação")).toBeInTheDocument();
+  });
+
+  it("no modo feita, marcar uma quadra que tinha pinos limpa todos", async () => {
+    const { listParadas, marcarQuadra, limparParadasDaQuadra } = await import("../lib/quadras");
     vi.mocked(listParadas).mockResolvedValue([
       {
+        id: "pino-1",
+        observacao: null,
+        created_at: "2026-07-12T10:00:00Z",
         territorio_id: "t1",
         quadra_id: "qc",
         saida_id: "s1",
@@ -281,7 +406,7 @@ describe("MarcarQuadras", () => {
     await act(async () => props.onQuadraClick?.("qc", { lng: -45.5, lat: -22.5 }));
 
     expect(marcarQuadra).toHaveBeenCalledWith("s1", "t1", "qc");
-    expect(limparParada).toHaveBeenCalledWith("t1", "qc");
+    expect(limparParadasDaQuadra).toHaveBeenCalledWith("t1", "qc");
     await waitFor(() => expect(props.estados?.qc).toBe("feita"));
   });
 
