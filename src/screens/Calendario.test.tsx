@@ -327,9 +327,9 @@ describe("minhas saídas", () => {
 });
 
 describe("importar escala", () => {
-  it("admin abre o painel de importação pelo cabeçalho", async () => {
+  it("não existe mais, nem para admin", async () => {
     montar();
-    fireEvent.click(await screen.findByRole("button", { name: /Importar escala/ }));
-    expect(await screen.findByLabelText("Arquivo da escala")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Imagem da semana" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Importar escala/ })).not.toBeInTheDocument();
   });
 });
