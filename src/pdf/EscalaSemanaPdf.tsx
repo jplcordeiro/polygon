@@ -165,7 +165,7 @@ export function EscalaSemanaPdf({ escala }: { escala: EscalaSemana }) {
         {escala.semanas.map((semana) => (
           <Semana key={semana[0].data} semana={semana} tipo={escala.tipografia} />
         ))}
-        <Rodape aviso={escala.aviso} geradoEm={escala.geradoEm} />
+        <Rodape aviso={escala.aviso} />
       </Page>
     </Document>
   );

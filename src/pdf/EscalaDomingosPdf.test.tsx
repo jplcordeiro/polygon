@@ -21,7 +21,6 @@ const zeze: SaidaEscala = {
 function escalaDe(over: Partial<EscalaDomingos> = {}): EscalaDomingos {
   return {
     titulo: "Dezembro 2026",
-    geradoEm: "01/12/2026",
     aviso: "",
     tipografia: TIPO_DOMINGOS,
     colunas: 2,
@@ -40,6 +39,10 @@ describe("EscalaDomingosPdf", () => {
     const t = saiu().join(" ");
     expect(t).toContain("Domingos");
     expect(t).toContain("Dezembro 2026");
+  });
+
+  it("não leva a data de geração", () => {
+    expect(saiu().join(" ")).not.toMatch(/gerado/i);
   });
 
   it("abre cada domingo com o seu dia", () => {

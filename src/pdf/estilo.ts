@@ -17,7 +17,6 @@ export const MATIZ = [
 export const COR = {
   ink: "#29323c",
   inkSoft: "#67707d",
-  inkFaint: "#98a1ae",
   line: "#dde3ea",
   jwblue: "#33507d",
   ocre: "#8a6636",
@@ -127,12 +126,6 @@ export const base = StyleSheet.create({
     fontSize: 13,
     color: COR.ink,
     flex: 1,
-    textTransform: "uppercase",
-  },
-  rodape: {
-    fontSize: 9,
-    color: COR.inkFaint,
-    marginLeft: 10,
     textTransform: "uppercase",
   },
 });

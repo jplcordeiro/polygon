@@ -21,7 +21,6 @@ const campinho: SaidaEscala = {
 function escalaDe(over: Partial<EscalaSemana> = {}): EscalaSemana {
   return {
     titulo: "Julho 2026",
-    geradoEm: "29/07/2026",
     aviso: "",
     tipografia: TIPO_SEMANA,
     semanas: [
@@ -48,10 +47,10 @@ describe("EscalaSemanaPdf", () => {
     expect(t).not.toContain("dom");
   });
 
-  it("leva o mês e a data de geração", () => {
+  it("leva o mês, sem a data de geração", () => {
     const t = saiu().join(" ");
     expect(t).toContain("Julho 2026");
-    expect(t).toContain("29/07/2026");
+    expect(t).not.toMatch(/gerado/i);
   });
 
   it("leva o ponto de encontro antes do dirigente", () => {

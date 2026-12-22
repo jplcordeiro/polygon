@@ -1,5 +1,4 @@
 import {
-  dataBR,
   diaDaSemana,
   diaDe,
   gradeDoMes,
@@ -8,7 +7,6 @@ import {
   saidasDoDia,
   type Mes,
 } from "./saidas";
-import { hojeISO } from "./rodadas";
 import type { Periodo, Publicador, Saida, Territorio } from "./types";
 
 export interface SaidaEscala {
@@ -39,7 +37,6 @@ export interface Tipografia {
 
 interface Cabecalho {
   titulo: string;
-  geradoEm: string;
   aviso: string;
   tipografia: Tipografia;
 }
@@ -118,10 +115,9 @@ function paraEscala(
   });
 }
 
-function cabecalho(m: Mes, aviso: string, hoje: string, tipografia: Tipografia): Cabecalho {
+function cabecalho(m: Mes, aviso: string, tipografia: Tipografia): Cabecalho {
   return {
     titulo: `${MES_NOME[m.mes - 1]} ${m.ano}`,
-    geradoEm: dataBR(hoje),
     aviso: aviso.trim(),
     tipografia,
   };
@@ -133,7 +129,6 @@ export function escalaDaSemana(
   territorios: Territorio[],
   publicadores: Publicador[],
   aviso: string,
-  hoje: string = hojeISO(),
 ): EscalaSemana {
   const converter = paraEscala(territorios, publicadores, TIPO_SEMANA);
   const grade = gradeDoMes(m);
@@ -151,7 +146,7 @@ export function escalaDaSemana(
     });
     if (dias.some((d) => d.doMes)) semanas.push(dias);
   }
-  return { ...cabecalho(m, aviso, hoje, TIPO_SEMANA), semanas };
+  return { ...cabecalho(m, aviso, TIPO_SEMANA), semanas };
 }
 
 export function escalaDosDomingos(
@@ -160,7 +155,6 @@ export function escalaDosDomingos(
   territorios: Territorio[],
   publicadores: Publicador[],
   aviso: string,
-  hoje: string = hojeISO(),
 ): EscalaDomingos {
   const converter = paraEscala(territorios, publicadores, TIPO_DOMINGOS);
   const doDia = gradeDoMes(m)
@@ -168,7 +162,7 @@ export function escalaDosDomingos(
     .map((data) => ({ data, saidas: saidasDoDia(saidas, data).map(converter) }));
   const colunas = Math.max(1, ...doDia.map((d) => d.saidas.length));
   return {
-    ...cabecalho(m, aviso, hoje, tipoDosDomingos(colunas)),
+    ...cabecalho(m, aviso, tipoDosDomingos(colunas)),
     colunas,
     domingos: doDia.map(({ data, saidas: doDomingo }) => ({
       data,

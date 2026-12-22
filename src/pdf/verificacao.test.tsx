@@ -81,9 +81,9 @@ const PUBLICADORES = [
 ];
 
 const semana = (m: { ano: number; mes: number }, porDia: (d: number) => number) =>
-  escalaDaSemana(m, saidasDoMes(m, porDia), TERRITORIOS, PUBLICADORES, "Todos os domingos temos quatro saídas.", "2026-07-29");
+  escalaDaSemana(m, saidasDoMes(m, porDia), TERRITORIOS, PUBLICADORES, "Todos os domingos temos quatro saídas.");
 const domingos = (m: { ano: number; mes: number }, porDia: (d: number) => number) =>
-  escalaDosDomingos(m, saidasDoMes(m, porDia), TERRITORIOS, PUBLICADORES, "Todos os domingos temos quatro saídas.", "2026-07-29");
+  escalaDosDomingos(m, saidasDoMes(m, porDia), TERRITORIOS, PUBLICADORES, "Todos os domingos temos quatro saídas.");
 
 async function analisar(documento: React.ReactElement) {
   const { renderToBuffer } = await import("@react-pdf/renderer");

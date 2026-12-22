@@ -1,7 +1,7 @@
 import { Text, View } from "@react-pdf/renderer";
 import { base } from "./estilo";
 
-export function Rodape({ aviso, geradoEm }: { aviso: string; geradoEm: string }) {
+export function Rodape({ aviso }: { aviso: string }) {
   return (
     <View style={base.pe}>
       <View style={base.avisos}>
@@ -12,7 +12,6 @@ export function Rodape({ aviso, geradoEm }: { aviso: string; geradoEm: string })
           </>
         )}
       </View>
-      <Text style={base.rodape}>Gerado em {geradoEm}</Text>
     </View>
   );
 }

@@ -114,7 +114,7 @@ export function EscalaDomingosPdf({ escala }: { escala: EscalaDomingos }) {
         {escala.domingos.map((d) => (
           <Domingo key={d.data} d={d} tipo={escala.tipografia} />
         ))}
-        <Rodape aviso={escala.aviso} geradoEm={escala.geradoEm} />
+        <Rodape aviso={escala.aviso} />
       </Page>
     </Document>
   );

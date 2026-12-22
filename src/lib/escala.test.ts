@@ -30,9 +30,9 @@ const novembro = { ano: 2026, mes: 11 };
 const dezembro = { ano: 2026, mes: 12 };
 
 const semana = (saidas: Saida[], m = julho) =>
-  escalaDaSemana(m, saidas, territorios, publicadores, "", "2026-07-29");
+  escalaDaSemana(m, saidas, territorios, publicadores, "");
 const domingos = (saidas: Saida[], m = dezembro) =>
-  escalaDosDomingos(m, saidas, territorios, publicadores, "", "2026-07-29");
+  escalaDosDomingos(m, saidas, territorios, publicadores, "");
 const dia = (e: ReturnType<typeof semana>, data: string) =>
   e.semanas.flat().find((d) => d.data === data);
 
@@ -55,11 +55,10 @@ describe("escalaDaSemana", () => {
     expect(e.semanas.every((s) => s.some((d) => d.doMes))).toBe(true);
   });
 
-  it("preenche título, aviso aparado e data de geração", () => {
-    const e = escalaDaSemana(julho, [], territorios, publicadores, "  Levar convites  ", "2026-07-29");
+  it("preenche título e aviso aparado", () => {
+    const e = escalaDaSemana(julho, [], territorios, publicadores, "  Levar convites  ");
 
     expect(e.titulo).toBe("Julho 2026");
-    expect(e.geradoEm).toBe("29/07/2026");
     expect(e.aviso).toBe("Levar convites");
   });
 
@@ -174,11 +173,10 @@ describe("escalaDosDomingos", () => {
     expect(e.domingos.every((d) => d.saidas[0] === null)).toBe(true);
   });
 
-  it("preenche título, aviso aparado e data de geração", () => {
-    const e = escalaDosDomingos(dezembro, [], territorios, publicadores, "  Aviso  ", "2026-12-01");
+  it("preenche título e aviso aparado", () => {
+    const e = escalaDosDomingos(dezembro, [], territorios, publicadores, "  Aviso  ");
 
     expect(e.titulo).toBe("Dezembro 2026");
-    expect(e.geradoEm).toBe("01/12/2026");
     expect(e.aviso).toBe("Aviso");
   });
 });
