@@ -359,6 +359,21 @@ describe("MarcarQuadras", () => {
     await waitFor(() => expect(props.estados?.qc).toBeUndefined());
   });
 
+  it("o pino que ainda está sendo gravado não abre para remover", async () => {
+    const { pararEm, limparParada } = await import("../lib/quadras");
+    vi.mocked(pararEm).mockImplementation(() => new Promise(() => {}));
+    await renderTela();
+
+    await largarPino("qc", { lng: -45.5, lat: -22.5 }, "casa 120");
+    const provisorio = props.paradas?.find((p) => p.quadraId === "qc");
+    expect(provisorio).toBeDefined();
+
+    await act(async () => props.onParadaClick?.(provisorio!.id));
+
+    expect(screen.queryByRole("button", { name: "Remover" })).not.toBeInTheDocument();
+    expect(limparParada).not.toHaveBeenCalled();
+  });
+
   it("pino sem nota mostra que não há observação", async () => {
     const { listParadas } = await import("../lib/quadras");
     vi.mocked(listParadas).mockResolvedValue([pino()]);

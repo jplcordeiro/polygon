@@ -265,7 +265,7 @@ export function MarcarQuadras() {
   }
 
   function abrirPino(id: string) {
-    if (id === "rascunho") return;
+    if (id === "rascunho" || id.startsWith("provisorio-")) return;
     setRascunho(null);
     setPinoAberto(id);
   }
