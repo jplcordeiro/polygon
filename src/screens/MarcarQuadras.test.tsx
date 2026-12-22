@@ -3,12 +3,14 @@ import { MemoryRouter, Routes, Route } from "react-router-dom";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { MarcarQuadras } from "./MarcarQuadras";
 import type { EstadoQuadra } from "../map/TerritorioPolygon";
+import { AdminContext } from "../auth/papel";
 
 const props: {
   estados?: Record<string, EstadoQuadra>;
   paradas?: { id: string; quadraId: string; lng: number; lat: number; observacao: string | null }[];
   onQuadraClick?: (id: string, lngLat: { lng: number; lat: number }) => void;
   onParadaClick?: (id: string) => void;
+  historicoDe?: (quadraId: string) => { dirigente: string | null }[];
 } = {};
 
 vi.mock("../map/BaseMap", () => ({
@@ -22,7 +24,9 @@ vi.mock("../map/TerritorioPolygon", () => ({
     paradas?: { id: string; quadraId: string; lng: number; lat: number; observacao: string | null }[];
     onQuadraClick?: (id: string, lngLat: { lng: number; lat: number }) => void;
     onParadaClick?: (id: string) => void;
+    historicoDe?: (quadraId: string) => { dirigente: string | null }[];
   }) => {
+    props.historicoDe = p.historicoDe;
     props.estados = p.estados;
     props.paradas = p.paradas;
     props.onQuadraClick = p.onQuadraClick;
@@ -91,7 +95,9 @@ vi.mock("../lib/quadras", async (importOriginal) => ({
 }));
 
 vi.mock("../lib/publicadores", () => ({
-  listPublicadores: vi.fn().mockResolvedValue([]),
+  listNomesPublicadores: vi
+    .fn()
+    .mockResolvedValue([{ id: "p1", nome: "Kleber", telefone: null, created_at: "", user_id: null }]),
 }));
 
 const toastInfo = vi.fn();
@@ -129,16 +135,18 @@ async function largarPino(quadraId: string, lngLat: { lng: number; lat: number }
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Salvar" })));
 }
 
-async function renderTela() {
+async function renderTela({ admin = true }: { admin?: boolean } = {}) {
   render(
-    <MemoryRouter initialEntries={["/saida/s1/territorio/t1"]}>
-      <Routes>
-        <Route
-          path="/saida/:saidaId/territorio/:territorioId"
-          element={<MarcarQuadras />}
-        />
-      </Routes>
-    </MemoryRouter>,
+    <AdminContext.Provider value={admin}>
+      <MemoryRouter initialEntries={["/saida/s1/territorio/t1"]}>
+        <Routes>
+          <Route
+            path="/saida/:saidaId/territorio/:territorioId"
+            element={<MarcarQuadras />}
+          />
+        </Routes>
+      </MemoryRouter>
+    </AdminContext.Provider>,
   );
   await waitFor(() => expect(screen.getByTestId("poly")).toBeInTheDocument());
 }
@@ -244,7 +252,36 @@ describe("MarcarQuadras", () => {
 
     expect(toastSuccess).toHaveBeenCalledWith(expect.stringMatching(/concluído/i));
     expect(await screen.findByText(/3 de 3 quadras/i)).toBeInTheDocument();
-    expect(screen.getByText(/nova rodada em todos/i)).toBeInTheDocument();
+    expect(
+      screen.getByText("Todas as quadras feitas. A próxima começa em Territórios → Nova rodada em todos."),
+    ).toBeInTheDocument();
+  });
+
+  it("comum vê o território concluído sem apontar para Territórios", async () => {
+    await renderTela({ admin: false });
+
+    await act(async () => props.onQuadraClick?.("qc", { lng: -42, lat: -22 }));
+
+    expect(await screen.findByText(/3 de 3 quadras/i)).toBeInTheDocument();
+    expect(screen.getByText("Todas as quadras feitas.")).toBeInTheDocument();
+    expect(screen.queryByText(/Territórios →/)).not.toBeInTheDocument();
+  });
+
+  it("mostra o nome do dirigente no histórico da quadra", async () => {
+    const { listMarcas } = await import("../lib/quadras");
+    vi.mocked(listMarcas).mockResolvedValue([
+      {
+        saida_id: "s0",
+        territorio_id: "t1",
+        quadra_id: "qb",
+        data: "2026-07-05",
+        local: null,
+        publicador_id: "p1",
+      },
+    ]);
+    await renderTela({ admin: false });
+
+    expect(props.historicoDe?.("qb")[0].dirigente).toBe("Kleber");
   });
 
   it("conta as quadras feitas na rodada", async () => {

@@ -21,7 +21,8 @@ import {
   type Parada,
 } from "../lib/quadras";
 import { listRodadas, rodadaEm } from "../lib/rodadas";
-import { listPublicadores } from "../lib/publicadores";
+import { listNomesPublicadores } from "../lib/publicadores";
+import { useAdmin } from "../auth/papel";
 import { buscarSaida, dataBR, diaDaSemana, DIA_SEMANA } from "../lib/saidas";
 import type { Publicador, Rodada, Saida, Territorio } from "../lib/types";
 import { Button } from "@/components/ui/button";
@@ -39,6 +40,7 @@ interface Rascunho {
 
 export function MarcarQuadras() {
   const { saidaId, territorioId } = useParams();
+  const admin = useAdmin();
   const [saida, setSaida] = useState<Saida | null>(null);
   const [territorio, setTerritorio] = useState<Territorio | null>(null);
   const [marcas, setMarcas] = useState<Marca[]>([]);
@@ -59,7 +61,7 @@ export function MarcarQuadras() {
       listTerritorios(),
       listMarcas(),
       listParadas(),
-      listPublicadores(),
+      listNomesPublicadores(),
       listRodadas(),
     ])
       .then(([s, todos, marcadas, paradasList, pubs, rods]) => {
@@ -432,7 +434,9 @@ export function MarcarQuadras() {
             </span>
             <span className="text-[0.8rem] text-ink-soft">
               {concluido
-                ? "Todas as quadras feitas. A próxima começa em Territórios → Nova rodada em todos."
+                ? admin
+                  ? "Todas as quadras feitas. A próxima começa em Territórios → Nova rodada em todos."
+                  : "Todas as quadras feitas."
                 : modo === "feita"
                 ? "Toque numa quadra para marcar o que foi feito neste dia."
                 : "Toque no mapa onde o grupo parou. Toque num pino para ver ou remover."}
