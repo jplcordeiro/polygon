@@ -1,7 +1,7 @@
 export async function pdfParaPng(pdf: Blob, escala = 2): Promise<Blob> {
   const [pdfjs, { default: worker }] = await Promise.all([
-    import("pdfjs-dist"),
-    import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
+    import("pdfjs-dist/legacy/build/pdf.mjs"),
+    import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url"),
   ]);
   pdfjs.GlobalWorkerOptions.workerSrc = worker;
   const carregamento = pdfjs.getDocument({ data: new Uint8Array(await pdf.arrayBuffer()) });
