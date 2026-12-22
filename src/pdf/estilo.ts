@@ -19,7 +19,8 @@ export const COR = {
   inkSoft: "#67707d",
   line: "#dde3ea",
   jwblue: "#33507d",
-  ocre: "#8a6636",
+  celeste: "#c6d8ed",
+  celesteWash: "#eef3f9",
   mist: "#eceff3",
 };
 
