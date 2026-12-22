@@ -8,7 +8,7 @@ import { boundsDeTerritorios, listTerritorios, quadrasDe } from "../lib/territor
 import {
   desmarcarQuadra,
   historicoDaQuadra,
-  limparParada,
+  limparParadasDaQuadra,
   listMarcas,
   listParadas,
   marcarQuadra,
@@ -110,7 +110,7 @@ export function MarcarQuadras() {
   }
   const feitas = desteDia.size + deOutroDia.size;
   const concluido = quadras.length > 0 && feitas === quadras.length;
-  const pinos = [...paradaAtual.values()].map((p) => ({
+  const pinos = [...paradaAtual.values()].flat().map((p) => ({
     quadraId: p.quadra_id,
     lng: p.lng,
     lat: p.lat,
@@ -156,7 +156,7 @@ export function MarcarQuadras() {
       if (marcada) await desmarcarQuadra(saida.id, territorio.id, quadraId);
       else {
         await marcarQuadra(saida.id, territorio.id, quadraId);
-        if (tinhaPino) await limparParada(territorio.id, quadraId);
+        if (tinhaPino) await limparParadasDaQuadra(territorio.id, quadraId);
         if (feitas + 1 === quadras.length)
           toast.success(`Território Nº ${territorio.numero} concluído nesta rodada.`);
       }
@@ -175,7 +175,11 @@ export function MarcarQuadras() {
     const eraFeita = desteDia.has(quadraId);
     const antesM = marcas;
     const antesP = paradas;
+    const substituir = (paradaAtual.get(quadraId) ?? []).map((p) => p.id);
     const nova: Parada = {
+      id: `novo-${quadraId}`,
+      observacao: null,
+      created_at: new Date().toISOString(),
       saida_id: saida.id,
       territorio_id: territorio.id,
       quadra_id: quadraId,
@@ -188,7 +192,7 @@ export function MarcarQuadras() {
     setParadas([...semParada(paradas, quadraId), nova]);
     if (eraFeita) setMarcas(semMarca(marcas, quadraId));
     try {
-      await pararEm(saida.id, territorio.id, quadraId, lngLat.lng, lngLat.lat);
+      await pararEm(saida.id, territorio.id, quadraId, lngLat.lng, lngLat.lat, null, substituir);
       if (eraFeita) await desmarcarQuadra(saida.id, territorio.id, quadraId);
     } catch {
       setMarcas(antesM);
@@ -217,7 +221,7 @@ export function MarcarQuadras() {
     const antes = paradas;
     setParadas(semParada(paradas, quadraId));
     try {
-      await limparParada(territorio.id, quadraId);
+      await limparParadasDaQuadra(territorio.id, quadraId);
     } catch {
       setParadas(antes);
       toast.error("Não foi possível remover o ponto. Tente novamente.");

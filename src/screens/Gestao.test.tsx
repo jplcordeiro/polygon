@@ -81,6 +81,9 @@ const marca = (quadra_id: string): Marca => ({
 });
 
 const parada = (quadra_id: string): Parada => ({
+  id: `pino-${quadra_id}`,
+  observacao: null,
+  created_at: "2026-07-12T10:00:00Z",
   territorio_id: "t1",
   quadra_id,
   saida_id: "s1",

@@ -19,6 +19,9 @@ export interface PassagemQuadra {
 }
 
 export interface Parada {
+  id: string;
+  observacao: string | null;
+  created_at: string;
   territorio_id: string;
   quadra_id: string;
   saida_id: string;
@@ -61,15 +64,51 @@ export function paradaAtualDe(
   t: EmRodada,
   marcas: Marca[],
   paradas: Parada[],
-): Map<string, Parada> {
+): Map<string, Parada[]> {
   const existentes = new Set(quadrasDe(t.limites).map((q) => q.id));
   const feitas = quadrasFeitasDe(t, marcas);
-  const atual = new Map<string, Parada>();
-  for (const p of paradasDaRodada(t, paradas)) {
+  const atual = new Map<string, Parada[]>();
+  const ordenadas = [...paradasDaRodada(t, paradas)].sort((a, b) =>
+    a.created_at.localeCompare(b.created_at),
+  );
+  for (const p of ordenadas) {
     if (!existentes.has(p.quadra_id) || feitas.has(p.quadra_id)) continue;
-    atual.set(p.quadra_id, p);
+    const daQuadra = atual.get(p.quadra_id) ?? [];
+    if (daQuadra.length > 0 && daQuadra[0].data > p.data) continue;
+    const mantidas = daQuadra.filter((q) => q.data === p.data);
+    atual.set(p.quadra_id, [...mantidas, p]);
   }
   return atual;
+}
+
+export function bloqueioDeParada(
+  t: EmRodada,
+  marcas: Marca[],
+  paradas: Parada[],
+  quadraId: string,
+  saida: { id: string; data: string },
+): Parada | null {
+  return (
+    paradaAtualDe(t, marcas, paradas)
+      .get(quadraId)
+      ?.find((p) => p.data > saida.data) ?? null
+  );
+}
+
+export function substituidasPor(
+  paradas: Parada[],
+  territorio_id: string,
+  quadra_id: string,
+  data: string,
+): string[] {
+  return paradas
+    .filter(
+      (p) =>
+        p.territorio_id === territorio_id &&
+        p.quadra_id === quadra_id &&
+        p.data < data,
+    )
+    .map((p) => p.id);
 }
 
 export function historicoDaQuadra(
@@ -99,13 +138,7 @@ export function progressoDe(
 
 type MarcaRow = Omit<Marca, "data" | "local" | "publicador_id">;
 type SaidaRow = { id: string; data: string; local: string | null; publicador_id: string | null };
-type ParadaRow = {
-  territorio_id: string;
-  quadra_id: string;
-  saida_id: string;
-  lng: number;
-  lat: number;
-};
+type ParadaRow = Omit<Parada, "data" | "local" | "publicador_id">;
 
 export async function listMarcas(): Promise<Marca[]> {
   const [marcadas, saidas] = await Promise.all([
@@ -135,7 +168,7 @@ export async function listParadas(): Promise<Parada[]> {
     todasAsLinhas<ParadaRow>((de, ate) =>
       supabase
         .from("ponto_parada")
-        .select("territorio_id, quadra_id, saida_id, lng, lat")
+        .select("id, territorio_id, quadra_id, saida_id, lng, lat, observacao, created_at")
         .order("saida_id")
         .order("quadra_id")
         .range(de, ate),
@@ -159,17 +192,28 @@ export async function pararEm(
   quadra_id: string,
   lng: number,
   lat: number,
-): Promise<void> {
-  const { error } = await supabase
+  observacao: string | null,
+  substituir: string[],
+): Promise<ParadaRow> {
+  if (substituir.length > 0) {
+    const { error } = await supabase.from("ponto_parada").delete().in("id", substituir);
+    if (error) throw error;
+  }
+  const { data, error } = await supabase
     .from("ponto_parada")
-    .upsert(
-      { saida_id, territorio_id, quadra_id, lng, lat },
-      { onConflict: "territorio_id,quadra_id" },
-    );
+    .insert({ saida_id, territorio_id, quadra_id, lng, lat, observacao })
+    .select()
+    .single();
+  if (error) throw error;
+  return data as ParadaRow;
+}
+
+export async function limparParada(id: string): Promise<void> {
+  const { error } = await supabase.from("ponto_parada").delete().eq("id", id);
   if (error) throw error;
 }
 
-export async function limparParada(
+export async function limparParadasDaQuadra(
   territorio_id: string,
   quadra_id: string,
 ): Promise<void> {

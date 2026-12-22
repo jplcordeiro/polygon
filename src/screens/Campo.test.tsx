@@ -151,6 +151,9 @@ describe("Campo", () => {
     const { listParadas } = await import("../lib/quadras");
     vi.mocked(listParadas).mockResolvedValueOnce([
       {
+        id: "pino-1",
+        observacao: null,
+        created_at: "2026-07-12T10:00:00Z",
         territorio_id: "t1",
         quadra_id: "quadra-b",
         saida_id: "s1",

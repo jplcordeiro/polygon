@@ -93,7 +93,7 @@ export function Campo() {
   const estados: Record<string, EstadoQuadra> = {};
   for (const quadraId of quadrasFeitasDe(emRodada, marcas)) estados[quadraId] = "feita";
   for (const quadraId of paradaAtual.keys()) estados[quadraId] = "andamento";
-  const pinos = [...paradaAtual.values()].map((p) => ({
+  const pinos = [...paradaAtual.values()].flat().map((p) => ({
     quadraId: p.quadra_id,
     lng: p.lng,
     lat: p.lat,
