@@ -1,10 +1,13 @@
 import {
+  datasDosGrupos,
   diaDaSemana,
   diaDe,
-  gradeDoMes,
+  diaDosGrupos,
   MES_NOME,
   mesmoMes,
   saidasDoDia,
+  semanasSemGrupos,
+  type DiaDosGrupos,
   type Mes,
 } from "./saidas";
 import type { Periodo, Publicador, Saida, Territorio } from "./types";
@@ -45,15 +48,16 @@ export interface EscalaSemana extends Cabecalho {
   semanas: DiaEscala[][];
 }
 
-export interface DomingoEscala {
+export interface DiaDeGrupos {
   data: string;
   dia: number;
   saidas: (SaidaEscala | null)[];
 }
 
-export interface EscalaDomingos extends Cabecalho {
+export interface EscalaGrupos extends Cabecalho {
+  diaDosGrupos: DiaDosGrupos;
   colunas: number;
-  domingos: DomingoEscala[];
+  dias: DiaDeGrupos[];
 }
 
 export const TIPO_SEMANA: Tipografia = {
@@ -66,7 +70,7 @@ export const TIPO_SEMANA: Tipografia = {
   letrasDaObservacao: 40,
 };
 
-export const TIPO_DOMINGOS: Tipografia = {
+export const TIPO_GRUPOS: Tipografia = {
   ...TIPO_SEMANA,
   local: 24,
   dirigente: 18,
@@ -76,16 +80,16 @@ export const TIPO_DOMINGOS: Tipografia = {
 
 const COLUNAS_MEDIDAS = 4;
 
-function tipoDosDomingos(colunas: number): Tipografia {
-  if (colunas <= COLUNAS_MEDIDAS) return TIPO_DOMINGOS;
+function tipoDosGrupos(colunas: number): Tipografia {
+  if (colunas <= COLUNAS_MEDIDAS) return TIPO_GRUPOS;
   const reduzir = (tamanho: number) =>
     Math.floor((tamanho * COLUNAS_MEDIDAS * 2) / colunas) / 2;
   return {
-    ...TIPO_DOMINGOS,
-    local: reduzir(TIPO_DOMINGOS.local),
-    dirigente: reduzir(TIPO_DOMINGOS.dirigente),
-    territorio: reduzir(TIPO_DOMINGOS.territorio),
-    observacao: reduzir(TIPO_DOMINGOS.observacao),
+    ...TIPO_GRUPOS,
+    local: reduzir(TIPO_GRUPOS.local),
+    dirigente: reduzir(TIPO_GRUPOS.dirigente),
+    territorio: reduzir(TIPO_GRUPOS.territorio),
+    observacao: reduzir(TIPO_GRUPOS.observacao),
   };
 }
 
@@ -137,10 +141,8 @@ export function escalaDaSemana(
   aviso: string,
 ): EscalaSemana {
   const converter = paraEscala(territorios, publicadores, TIPO_SEMANA);
-  const grade = gradeDoMes(m);
-  const semanas: DiaEscala[][] = [];
-  for (let i = 0; i < grade.length; i += 7) {
-    const dias = grade.slice(i + 1, i + 7).map((data): DiaEscala => {
+  const semanas = semanasSemGrupos(m).map((datas) =>
+    datas.map((data): DiaEscala => {
       const doMes = mesmoMes(data, m);
       return {
         data,
@@ -149,31 +151,32 @@ export function escalaDaSemana(
         diaDaSemana: diaDaSemana(data),
         saidas: doMes ? saidasDoDia(saidas, data).map(converter) : [],
       };
-    });
-    if (dias.some((d) => d.doMes)) semanas.push(dias);
-  }
+    }),
+  );
   return { ...cabecalho(m, aviso, TIPO_SEMANA), semanas };
 }
 
-export function escalaDosDomingos(
+export function escalaDosGrupos(
   m: Mes,
   saidas: Saida[],
   territorios: Territorio[],
   publicadores: Publicador[],
   aviso: string,
-): EscalaDomingos {
-  const converter = paraEscala(territorios, publicadores, TIPO_DOMINGOS);
-  const doDia = gradeDoMes(m)
-    .filter((data) => diaDaSemana(data) === 0 && mesmoMes(data, m))
-    .map((data) => ({ data, saidas: saidasDoDia(saidas, data).map(converter) }));
+): EscalaGrupos {
+  const converter = paraEscala(territorios, publicadores, TIPO_GRUPOS);
+  const doDia = datasDosGrupos(m).map((data) => ({
+    data,
+    saidas: saidasDoDia(saidas, data).map(converter),
+  }));
   const colunas = Math.max(1, ...doDia.map((d) => d.saidas.length));
   return {
-    ...cabecalho(m, aviso, tipoDosDomingos(colunas)),
+    ...cabecalho(m, aviso, tipoDosGrupos(colunas)),
+    diaDosGrupos: diaDosGrupos(m),
     colunas,
-    domingos: doDia.map(({ data, saidas: doDomingo }) => ({
+    dias: doDia.map(({ data, saidas: grupos }) => ({
       data,
       dia: diaDe(data),
-      saidas: Array.from({ length: colunas }, (_, i) => doDomingo[i] ?? null),
+      saidas: Array.from({ length: colunas }, (_, i) => grupos[i] ?? null),
     })),
   };
 }

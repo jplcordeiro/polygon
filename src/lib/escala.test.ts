@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { escalaDaSemana, escalaDosDomingos } from "./escala";
+import { escalaDaSemana, escalaDosGrupos } from "./escala";
 import type { Publicador, Saida, Territorio } from "./types";
 
 const julho = { ano: 2026, mes: 7 };
@@ -32,7 +32,7 @@ const dezembro = { ano: 2026, mes: 12 };
 const semana = (saidas: Saida[], m = julho) =>
   escalaDaSemana(m, saidas, territorios, publicadores, "");
 const domingos = (saidas: Saida[], m = dezembro) =>
-  escalaDosDomingos(m, saidas, territorios, publicadores, "");
+  escalaDosGrupos(m, saidas, territorios, publicadores, "");
 const dia = (e: ReturnType<typeof semana>, data: string) =>
   e.semanas.flat().find((d) => d.data === data);
 
@@ -118,9 +118,9 @@ describe("escalaDaSemana", () => {
   });
 });
 
-describe("escalaDosDomingos", () => {
+describe("escalaDosGrupos", () => {
   it("tem uma linha por domingo do mês", () => {
-    expect(domingos([]).domingos.map((d) => d.data)).toEqual([
+    expect(domingos([]).dias.map((d) => d.data)).toEqual([
       "2026-12-06",
       "2026-12-13",
       "2026-12-20",
@@ -129,7 +129,7 @@ describe("escalaDosDomingos", () => {
   });
 
   it("numera o dia de cada domingo", () => {
-    expect(domingos([]).domingos.map((d) => d.dia)).toEqual([6, 13, 20, 27]);
+    expect(domingos([]).dias.map((d) => d.dia)).toEqual([6, 13, 20, 27]);
   });
 
   it("tem tantas colunas quanto o domingo mais cheio, e completa os outros com vazio", () => {
@@ -142,13 +142,13 @@ describe("escalaDosDomingos", () => {
     ]);
 
     expect(e.colunas).toBe(4);
-    expect(e.domingos[0].saidas.map((s) => s?.local)).toEqual([
+    expect(e.dias[0].saidas.map((s) => s?.local)).toEqual([
       "Campo Rua A",
       "Casa da Zezé",
       "Crepe Cevada",
       "Salão do Reino",
     ]);
-    expect(e.domingos[1].saidas.map((s) => s?.local ?? null)).toEqual([
+    expect(e.dias[1].saidas.map((s) => s?.local ?? null)).toEqual([
       "Casa Emanoel",
       null,
       null,
@@ -160,24 +160,50 @@ describe("escalaDosDomingos", () => {
     const e = domingos([saida({ data: "2026-12-07" })]);
 
     expect(e.colunas).toBe(1);
-    expect(e.domingos.every((d) => d.saidas.length === 1 && d.saidas[0] === null)).toBe(true);
+    expect(e.dias.every((d) => d.saidas.length === 1 && d.saidas[0] === null)).toBe(true);
   });
 
   it("leva os grupos, que moram na observação, intactos", () => {
     const e = domingos([saida({ data: "2026-12-06", observacao: "Esperança · Tubiacanga" })]);
-    expect(e.domingos[0].saidas[0]?.observacao).toBe("Esperança · Tubiacanga");
+    expect(e.dias[0].saidas[0]?.observacao).toBe("Esperança · Tubiacanga");
   });
 
   it("ignora saída de outro mês", () => {
     const e = domingos([saida({ data: "2026-11-29" })]);
-    expect(e.domingos.every((d) => d.saidas[0] === null)).toBe(true);
+    expect(e.dias.every((d) => d.saidas[0] === null)).toBe(true);
   });
 
   it("preenche título e aviso aparado", () => {
-    const e = escalaDosDomingos(dezembro, [], territorios, publicadores, "  Aviso  ");
+    const e = escalaDosGrupos(dezembro, [], territorios, publicadores, "  Aviso  ");
 
     expect(e.titulo).toBe("Dezembro 2026");
     expect(e.aviso).toBe("Aviso");
+  });
+});
+
+describe("grupos no sábado, a partir de janeiro de 2027", () => {
+  const janeiro = { ano: 2027, mes: 1 };
+  const conjunta = saida({ data: "2027-01-03", local: "Salão do Reino" });
+  const grupo = saida({ data: "2027-01-02", local: "Campinho" });
+
+  it("a tabela dos grupos tem uma linha por sábado", () => {
+    const e = domingos([conjunta, grupo], janeiro);
+
+    expect(e.diaDosGrupos).toBe(6);
+    expect(e.dias.map((d) => d.dia)).toEqual([2, 9, 16, 23, 30]);
+    expect(e.dias[0].saidas.map((s) => s?.local)).toEqual(["Campinho"]);
+  });
+
+  it("a tabela da semana vai de domingo a sexta e leva a saída conjunta", () => {
+    const e = semana([conjunta, grupo], janeiro);
+
+    for (const s of e.semanas) expect(s.map((d) => d.diaDaSemana)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(dia(e, "2027-01-03")?.saidas.map((s) => s.local)).toEqual(["Salão do Reino"]);
+    expect(dia(e, "2027-01-02")).toBeUndefined();
+  });
+
+  it("não traz semana vazia quando o mês abre num sábado", () => {
+    expect(semana([], { ano: 2027, mes: 5 }).semanas[0][0].data).toBe("2027-05-02");
   });
 });
 

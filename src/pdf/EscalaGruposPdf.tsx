@@ -1,10 +1,11 @@
 import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
-import type { DomingoEscala, EscalaDomingos, SaidaEscala, Tipografia } from "../lib/escala";
+import type { DiaDeGrupos, EscalaGrupos, SaidaEscala, Tipografia } from "../lib/escala";
+import { DIA_SEMANA, PLURAL_DOS_GRUPOS } from "../lib/saidas";
 import {
   BORDA,
   COR,
-  LARGURA_DOMINGOS,
-  PADDING_DOMINGOS as PADDING,
+  LARGURA_GRUPOS,
+  PADDING_GRUPOS as PADDING,
   base,
   rotuloTerritorios,
   semLetraSozinha,
@@ -13,7 +14,7 @@ import { registrarFontes } from "./fontes";
 import { Rodape } from "./Rodape";
 
 const estilos = StyleSheet.create({
-  domingo: {
+  dia: {
     marginBottom: 8,
     borderTopWidth: BORDA,
     borderLeftWidth: BORDA,
@@ -80,11 +81,11 @@ function Saida({ s, tipo }: { s: SaidaEscala; tipo: Tipografia }) {
   );
 }
 
-function Domingo({ d, tipo }: { d: DomingoEscala; tipo: Tipografia }) {
+function Dia({ d, nome, tipo }: { d: DiaDeGrupos; nome: string; tipo: Tipografia }) {
   return (
-    <View style={estilos.domingo}>
+    <View style={estilos.dia}>
       <View style={estilos.faixa}>
-        <Text style={estilos.faixaTexto}>{`Domingo ${d.dia}`}</Text>
+        <Text style={estilos.faixaTexto}>{`${nome} ${d.dia}`}</Text>
       </View>
       <View style={estilos.linha}>
         {d.saidas.map((s, i) => (
@@ -97,17 +98,23 @@ function Domingo({ d, tipo }: { d: DomingoEscala; tipo: Tipografia }) {
   );
 }
 
-export function EscalaDomingosPdf({ escala }: { escala: EscalaDomingos }) {
+export function EscalaGruposPdf({ escala }: { escala: EscalaGrupos }) {
   registrarFontes();
+  const plural = PLURAL_DOS_GRUPOS[escala.diaDosGrupos];
   return (
-    <Document title={`Saídas de campo — domingos — ${escala.titulo}`}>
-      <Page size={{ width: LARGURA_DOMINGOS }} wrap={false} style={base.pagina}>
+    <Document title={`Saídas de campo — ${plural} — ${escala.titulo}`}>
+      <Page size={{ width: LARGURA_GRUPOS }} wrap={false} style={base.pagina}>
         <View style={base.cabecalho}>
-          <Text style={base.rotulo}>Saídas de campo · Domingos</Text>
+          <Text style={base.rotulo}>{`Saídas de campo · ${plural}`}</Text>
           <Text style={base.mes}>{escala.titulo}</Text>
         </View>
-        {escala.domingos.map((d) => (
-          <Domingo key={d.data} d={d} tipo={escala.tipografia} />
+        {escala.dias.map((d) => (
+          <Dia
+            key={d.data}
+            d={d}
+            nome={DIA_SEMANA[escala.diaDosGrupos]}
+            tipo={escala.tipografia}
+          />
         ))}
         <Rodape aviso={escala.aviso} />
       </Page>

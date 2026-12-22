@@ -4,7 +4,10 @@ import {
   dataBR,
   dataISO,
   datasSemanaisAteFimDoMes,
+  datasDosGrupos,
   diaDaSemana,
+  diaDosGrupos,
+  semanasSemGrupos,
   gradeDoMes,
   locaisUsados,
   mascaraData,
@@ -115,6 +118,23 @@ describe("atualizarSaida", () => {
     expect(feitas("saida_territorio", "insert")[0].valores).toEqual([
       { saida_id: "s1", territorio_id: "t2" },
     ]);
+  });
+});
+
+describe("divisão entre grade e grupos", () => {
+  it("muda do domingo para o sábado na virada de 2027", () => {
+    expect(diaDosGrupos({ ano: 2026, mes: 12 })).toBe(0);
+    expect(diaDosGrupos({ ano: 2027, mes: 1 })).toBe(6);
+  });
+
+  it("todo dia do mês aparece uma única vez, antes e depois da mudança", () => {
+    for (let mes = 1; mes <= 24; mes++) {
+      const m = { ano: 2026 + Math.floor((mes - 1) / 12), mes: ((mes - 1) % 12) + 1 };
+      const mostrados = [...semanasSemGrupos(m).flat(), ...datasDosGrupos(m)].filter((d) =>
+        mesmoMes(d, m),
+      );
+      expect(mostrados.sort()).toEqual(gradeDoMes(m).filter((d) => mesmoMes(d, m)));
+    }
   });
 });
 

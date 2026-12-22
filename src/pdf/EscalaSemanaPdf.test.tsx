@@ -47,6 +47,14 @@ describe("EscalaSemanaPdf", () => {
     expect(t).not.toContain("dom");
   });
 
+  it("com os grupos no sábado, a faixa vai de domingo a sexta", () => {
+    const e = escalaDe();
+    e.semanas = [e.semanas[0].map((d, i) => ({ ...d, diaDaSemana: i }))];
+    const t = saiu(e);
+    expect(t).toContain("dom");
+    expect(t).not.toContain("sáb");
+  });
+
   it("leva o mês, sem a data de geração", () => {
     const t = saiu().join(" ");
     expect(t).toContain("Julho 2026");
