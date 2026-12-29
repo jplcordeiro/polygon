@@ -248,7 +248,7 @@ describe("nenhuma palavra estoura a coluna", () => {
     const e = grupos(AGOSTO, (d) => (d === 0 ? quantas : 0));
     expect(e.colunas).toBe(quantas);
     const saidas = e.dias.flatMap((d) => d.saidas).filter((s) => s !== null);
-    expect(await estouros(saidas, e.tipografia, colunaUtilGrupos(e.colunas), NORMAL)).toEqual(
+    expect(await estouros(saidas, e.tipografia, colunaUtilGrupos(e.colunas), NEGRITO)).toEqual(
       [],
     );
   });
@@ -258,7 +258,7 @@ describe("nenhuma palavra estoura a coluna", () => {
     const e = grupos(AGOSTO, (d) => (d === 0 ? 4 : 0));
     expect(e.colunas).toBe(4);
     const saidas = e.dias.flatMap((d) => d.saidas).filter((s) => s !== null);
-    expect(await estouros(saidas, e.tipografia, colunaUtilGrupos(e.colunas), NORMAL)).toEqual(
+    expect(await estouros(saidas, e.tipografia, colunaUtilGrupos(e.colunas), NEGRITO)).toEqual(
       [],
     );
   });
