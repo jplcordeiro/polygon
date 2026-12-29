@@ -2,23 +2,32 @@ import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import type { DiaDeGrupos, EscalaGrupos, SaidaEscala, Tipografia } from "../lib/escala";
 import { DIA_SEMANA, PLURAL_DOS_GRUPOS } from "../lib/saidas";
 import {
-  BORDA,
   COR,
+  DIVISA_GRUPOS,
+  ESPACO_DO_DIA,
   LARGURA_GRUPOS,
   PADDING_GRUPOS as PADDING,
   base,
   rotuloTerritorios,
   semLetraSozinha,
 } from "./estilo";
+import { Cabecalho } from "./Cabecalho";
 import { registrarFontes } from "./fontes";
 import { Rodape } from "./Rodape";
 
 const estilos = StyleSheet.create({
   dia: {
-    marginBottom: 8,
-    borderTopWidth: BORDA,
-    borderLeftWidth: BORDA,
-    borderColor: COR.line,
+    flexDirection: "row",
+    marginBottom: 10,
+    borderTopWidth: DIVISA_GRUPOS,
+    borderLeftWidth: DIVISA_GRUPOS,
+    borderColor: COR.jwblue,
+  },
+  coluna: {
+    flex: 1,
+    borderRightWidth: DIVISA_GRUPOS,
+    borderBottomWidth: DIVISA_GRUPOS,
+    borderColor: COR.jwblue,
   },
   faixa: {
     backgroundColor: COR.celeste,
@@ -26,19 +35,15 @@ const estilos = StyleSheet.create({
     paddingHorizontal: PADDING,
   },
   faixaTexto: {
-    fontSize: 18,
     fontWeight: 700,
-    letterSpacing: 1.2,
+    letterSpacing: ESPACO_DO_DIA,
     color: COR.jwblue,
     textTransform: "uppercase",
+    textAlign: "center",
     lineHeight: 1.05,
   },
-  linha: { flexDirection: "row" },
   celula: {
-    flex: 1,
-    borderRightWidth: BORDA,
-    borderBottomWidth: BORDA,
-    borderColor: COR.line,
+    flexGrow: 1,
     backgroundColor: COR.celesteWash,
     paddingHorizontal: PADDING,
     paddingTop: 7,
@@ -58,7 +63,7 @@ const estilos = StyleSheet.create({
 function Saida({ s, tipo }: { s: SaidaEscala; tipo: Tipografia }) {
   return (
     <>
-      {s.periodo === "tarde" && <Text style={base.periodo}>tarde</Text>}
+      {s.periodo === "tarde" && <Text style={[base.periodo, { fontSize: tipo.periodo }]}>tarde</Text>}
       {s.local && (
         <Text style={[base.local, { fontSize: tipo.local }]}>{semLetraSozinha(s.local)}</Text>
       )}
@@ -84,16 +89,16 @@ function Saida({ s, tipo }: { s: SaidaEscala; tipo: Tipografia }) {
 function Dia({ d, nome, tipo }: { d: DiaDeGrupos; nome: string; tipo: Tipografia }) {
   return (
     <View style={estilos.dia}>
-      <View style={estilos.faixa}>
-        <Text style={estilos.faixaTexto}>{`${nome} ${d.dia}`}</Text>
-      </View>
-      <View style={estilos.linha}>
-        {d.saidas.map((s, i) => (
-          <View key={i} style={[estilos.celula, s ? {} : estilos.celulaVazia]}>
+      {d.saidas.map((s, i) => (
+        <View key={i} style={estilos.coluna}>
+          <View style={estilos.faixa}>
+            <Text style={[estilos.faixaTexto, { fontSize: tipo.dia }]}>{`${nome} ${d.dia}`}</Text>
+          </View>
+          <View style={[estilos.celula, s ? {} : estilos.celulaVazia]}>
             {s && <Saida s={s} tipo={tipo} />}
           </View>
-        ))}
-      </View>
+        </View>
+      ))}
     </View>
   );
 }
@@ -104,10 +109,11 @@ export function EscalaGruposPdf({ escala }: { escala: EscalaGrupos }) {
   return (
     <Document title={`Saídas de campo — ${plural} — ${escala.titulo}`}>
       <Page size={{ width: LARGURA_GRUPOS }} wrap={false} style={base.pagina}>
-        <View style={base.cabecalho}>
-          <Text style={base.rotulo}>{`Saídas de campo · ${plural}`}</Text>
-          <Text style={base.mes}>{escala.titulo}</Text>
-        </View>
+        <Cabecalho
+          assunto={`Saídas de campo · ${plural}`}
+          mes={escala.titulo}
+          tamanho={56}
+        />
         {escala.dias.map((d) => (
           <Dia
             key={d.data}
@@ -116,7 +122,7 @@ export function EscalaGruposPdf({ escala }: { escala: EscalaGrupos }) {
             tipo={escala.tipografia}
           />
         ))}
-        <Rodape aviso={escala.aviso} />
+        <Rodape aviso={escala.aviso} tamanho={escala.tipografia.aviso} />
       </Page>
     </Document>
   );

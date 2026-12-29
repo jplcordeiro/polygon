@@ -12,6 +12,7 @@ import {
   rotuloTerritorios,
   semLetraSozinha,
 } from "./estilo";
+import { Cabecalho } from "./Cabecalho";
 import { registrarFontes } from "./fontes";
 import { Rodape } from "./Rodape";
 
@@ -20,10 +21,10 @@ const estilos = StyleSheet.create({
   faixaDia: {
     flex: 1,
     textAlign: "center",
-    fontSize: 12,
+    fontSize: 22,
     fontWeight: 700,
     letterSpacing: 1,
-    color: COR.inkSoft,
+    color: COR.ink,
     textTransform: "uppercase",
     paddingBottom: 3,
   },
@@ -40,22 +41,21 @@ const estilos = StyleSheet.create({
     borderBottomWidth: BORDA,
     borderColor: COR.line,
     paddingHorizontal: PADDING,
-    paddingTop: 4,
-    paddingBottom: 8,
+    paddingTop: 3,
+    paddingBottom: 5,
   },
   celulaDaTarde: {
     borderTopWidth: 1.2,
     borderTopColor: "#ffffff",
-    paddingTop: 5,
+    paddingTop: 4,
   },
   celulaVazia: { backgroundColor: COR.mist },
   dia: {
-    fontSize: 22,
     fontWeight: 700,
     color: COR.ink,
     textAlign: "center",
     lineHeight: 1.05,
-    marginBottom: 3,
+    marginBottom: 1,
   },
   saidaSeguinte: { marginTop: 7 },
   observacao: {
@@ -70,7 +70,7 @@ const estilos = StyleSheet.create({
 function Saida({ s, tipo, primeira }: { s: SaidaEscala; tipo: Tipografia; primeira: boolean }) {
   return (
     <View style={primeira ? {} : estilos.saidaSeguinte}>
-      {s.periodo === "tarde" && <Text style={base.periodo}>tarde</Text>}
+      {s.periodo === "tarde" && <Text style={[base.periodo, { fontSize: tipo.periodo }]}>tarde</Text>}
       {s.local && (
         <Text style={[base.local, { fontSize: tipo.local }]}>{semLetraSozinha(s.local)}</Text>
       )}
@@ -112,7 +112,7 @@ function Celula({
         daTarde ? estilos.celulaDaTarde : {},
       ]}
     >
-      {!daTarde && <Text style={estilos.dia}>{d.dia}</Text>}
+      {!daTarde && <Text style={[estilos.dia, { fontSize: tipo.dia }]}>{d.dia}</Text>}
       {saidas.map((s, i) => (
         <Saida key={`${s.periodo}-${i}`} s={s} tipo={tipo} primeira={i === 0} />
       ))}
@@ -145,10 +145,7 @@ export function EscalaSemanaPdf({ escala }: { escala: EscalaSemana }) {
   return (
     <Document title={`Saídas de campo — ${escala.titulo}`}>
       <Page size={{ width: LARGURA_SEMANA }} wrap={false} style={base.pagina}>
-        <View style={base.cabecalho}>
-          <Text style={base.rotulo}>Saídas de campo</Text>
-          <Text style={base.mes}>{escala.titulo}</Text>
-        </View>
+        <Cabecalho assunto="Saídas de campo" mes={escala.titulo} tamanho={86} />
         <View style={estilos.faixa}>
           {escala.semanas[0].map((d) => (
             <Text key={d.diaDaSemana} style={estilos.faixaDia}>
@@ -159,7 +156,7 @@ export function EscalaSemanaPdf({ escala }: { escala: EscalaSemana }) {
         {escala.semanas.map((semana) => (
           <Semana key={semana[0].data} semana={semana} tipo={escala.tipografia} />
         ))}
-        <Rodape aviso={escala.aviso} />
+        <Rodape aviso={escala.aviso} tamanho={escala.tipografia.aviso} />
       </Page>
     </Document>
   );
