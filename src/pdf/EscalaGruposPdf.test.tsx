@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { EscalaGruposPdf } from "./EscalaGruposPdf";
 import { TIPO_GRUPOS, type EscalaGrupos, type SaidaEscala } from "../lib/escala";
-import { textos } from "./textos.test-util";
+import { pesoDoTexto, textos } from "./textos.test-util";
 
 const campo: SaidaEscala = {
   periodo: "manha",
@@ -77,6 +77,13 @@ describe("EscalaGruposPdf", () => {
     );
     expect(ordem.every((i) => i >= 0)).toBe(true);
     expect([...ordem].sort((a, b) => a - b)).toEqual(ordem);
+  });
+
+  it("destaca em negrito a observação, que é onde vão os grupos", () => {
+    const documento = EscalaGruposPdf({ escala: escalaDe() });
+    expect(pesoDoTexto(documento, "Esperança · Tubiacanga")).toBe(700);
+    expect(pesoDoTexto(documento, "Território 34")).toBe(400);
+    expect(pesoDoTexto(documento, "Lucas")).toBe(400);
   });
 
   it("não deixa uma letra sozinha na última linha do ponto de encontro", () => {
