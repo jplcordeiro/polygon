@@ -201,6 +201,16 @@ describe("nenhuma palavra estoura a coluna", () => {
     expect(await estouros(saidas, e.tipografia, colunaUtilSemana, ITALICO)).toEqual([]);
   });
 
+  it("na semana, com a observação que junta palavras com barra", async () => {
+    const { colunaUtilSemana } = await import("./estilo");
+    const observacao = "Cartas e Testemunho Público/Carrinhos e Display";
+    const [saida] = saidasDoMes(JANEIRO, () => 1);
+    const e = escalaDaSemana(JANEIRO, [{ ...saida, data: "2027-01-05", observacao }], TERRITORIOS, PUBLICADORES, "");
+    const saidas = e.semanas.flat().flatMap((d) => d.saidas);
+    expect(saidas.map((s) => s.observacao)).toEqual([observacao]);
+    expect(await estouros(saidas, e.tipografia, colunaUtilSemana, ITALICO)).toEqual([]);
+  });
+
   it.each([5, 6])("nos grupos, com %i saídas lado a lado", async (quantas) => {
     const { colunaUtilGrupos } = await import("./estilo");
     const e = grupos(AGOSTO, (d) => (d === 0 ? quantas : 0));

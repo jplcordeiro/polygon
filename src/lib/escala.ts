@@ -35,7 +35,6 @@ export interface Tipografia {
   observacao: number;
   letrasDoLocal: number;
   letrasDoDirigente: number;
-  letrasDaObservacao: number;
 }
 
 interface Cabecalho {
@@ -67,7 +66,6 @@ export const TIPO_SEMANA: Tipografia = {
   observacao: 12,
   letrasDoLocal: 40,
   letrasDoDirigente: 30,
-  letrasDaObservacao: 40,
 };
 
 export const TIPO_GRUPOS: Tipografia = {
@@ -121,7 +119,7 @@ function paraEscala(
       const numero = numeroDe.get(id);
       return numero ? [numero] : [];
     }),
-    observacao: s.observacao && cortar(s.observacao, tipo.letrasDaObservacao),
+    observacao: s.observacao,
   });
 }
 
