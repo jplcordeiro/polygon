@@ -2,8 +2,8 @@ import { StyleSheet } from "@react-pdf/renderer";
 import { MONO, SANS } from "./fontes";
 
 export const MARGEM = 12;
-export const BORDA = 0.6;
 export const DIVISA_GRUPOS = 2;
+export const DIVISA_SEMANA = 3;
 export const ESPACO_DO_DIA = 1;
 
 export const MATIZ = [
@@ -19,7 +19,6 @@ export const MATIZ = [
 export const COR = {
   ink: "#29323c",
   inkSoft: "#67707d",
-  line: "#dde3ea",
   jwblue: "#33507d",
   celeste: "#c6d8ed",
   celesteWash: "#eef3f9",
@@ -40,7 +39,7 @@ function colunaUtil(
   return (largura - 2 * MARGEM - borda) / colunas - borda - 2 * padding;
 }
 
-export const colunaUtilSemana = colunaUtil(LARGURA_SEMANA, 6, PADDING_SEMANA, BORDA);
+export const colunaUtilSemana = colunaUtil(LARGURA_SEMANA, 6, PADDING_SEMANA, DIVISA_SEMANA);
 export const colunaUtilGrupos = (colunas: number) =>
   colunaUtil(LARGURA_GRUPOS, colunas, PADDING_GRUPOS, DIVISA_GRUPOS);
 
@@ -62,9 +61,10 @@ export const base = StyleSheet.create({
   },
   periodo: {
     fontFamily: MONO,
+    fontWeight: 700,
     fontStyle: "normal",
     letterSpacing: 0.5,
-    color: COR.inkSoft,
+    color: COR.ink,
     textTransform: "uppercase",
     textAlign: "center",
     lineHeight: 1.05,

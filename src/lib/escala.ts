@@ -64,7 +64,7 @@ export interface EscalaGrupos extends Cabecalho {
 
 export const TIPO_SEMANA: Tipografia = {
   dia: 28,
-  periodo: 15,
+  periodo: 18,
   aviso: 20,
   local: 22,
   dirigente: 18,
@@ -77,7 +77,7 @@ export const TIPO_SEMANA: Tipografia = {
 export const TIPO_GRUPOS: Tipografia = {
   ...TIPO_SEMANA,
   dia: 22,
-  periodo: 10,
+  periodo: 12,
   aviso: 13,
   local: 24,
   dirigente: 18,

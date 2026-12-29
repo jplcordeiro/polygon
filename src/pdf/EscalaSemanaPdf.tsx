@@ -3,8 +3,8 @@ import type { DiaEscala, EscalaSemana, SaidaEscala, Tipografia } from "../lib/es
 import { ABREV_DIA } from "../lib/saidas";
 import type { Periodo } from "../lib/types";
 import {
-  BORDA,
   COR,
+  DIVISA_SEMANA,
   LARGURA_SEMANA,
   MATIZ,
   PADDING_SEMANA as PADDING,
@@ -30,24 +30,26 @@ const estilos = StyleSheet.create({
   },
   semana: {
     marginBottom: 6,
-    borderTopWidth: BORDA,
-    borderLeftWidth: BORDA,
-    borderColor: COR.line,
+    borderTopWidth: DIVISA_SEMANA,
+    borderLeftWidth: DIVISA_SEMANA,
+    borderBottomWidth: DIVISA_SEMANA,
+    borderColor: COR.jwblue,
   },
   linha: { flexDirection: "row" },
   celula: {
     flex: 1,
-    borderRightWidth: BORDA,
-    borderBottomWidth: BORDA,
-    borderColor: COR.line,
+    borderRightWidth: DIVISA_SEMANA,
+    borderColor: COR.jwblue,
     paddingHorizontal: PADDING,
     paddingTop: 3,
     paddingBottom: 5,
   },
-  celulaDaTarde: {
-    borderTopWidth: 1.2,
-    borderTopColor: "#ffffff",
-    paddingTop: 4,
+  celulaDaTarde: { paddingTop: 0 },
+  fioDaTarde: {
+    height: 1.2,
+    marginHorizontal: -PADDING,
+    marginBottom: 4,
+    backgroundColor: "#ffffff",
   },
   celulaVazia: { backgroundColor: COR.mist },
   dia: {
@@ -101,7 +103,9 @@ function Celula({
   const daTarde = periodo === "tarde";
   if (!d.doMes)
     return (
-      <View style={[estilos.celula, estilos.celulaVazia, daTarde ? estilos.celulaDaTarde : {}]} />
+      <View style={[estilos.celula, estilos.celulaVazia, daTarde ? estilos.celulaDaTarde : {}]}>
+        {daTarde && <View style={estilos.fioDaTarde} />}
+      </View>
     );
   const saidas = d.saidas.filter((s) => s.periodo === periodo);
   return (
@@ -112,6 +116,7 @@ function Celula({
         daTarde ? estilos.celulaDaTarde : {},
       ]}
     >
+      {daTarde && <View style={estilos.fioDaTarde} />}
       {!daTarde && <Text style={[estilos.dia, { fontSize: tipo.dia }]}>{d.dia}</Text>}
       {saidas.map((s, i) => (
         <Saida key={`${s.periodo}-${i}`} s={s} tipo={tipo} primeira={i === 0} />
