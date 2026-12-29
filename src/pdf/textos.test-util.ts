@@ -13,3 +13,27 @@ export function textos(no: ReactNode): string[] {
   }
   return [];
 }
+
+type Estilo = { fontWeight?: number };
+
+export function pesoDoTexto(no: ReactNode, procurado: string): number | undefined {
+  if (Array.isArray(no)) {
+    for (const filho of no) {
+      const peso = pesoDoTexto(filho, procurado);
+      if (peso !== undefined) return peso;
+    }
+    return undefined;
+  }
+  if (!isValidElement(no)) return undefined;
+  const { type, props } = no as ReactElement<{
+    children?: ReactNode;
+    style?: Estilo | Estilo[];
+  }>;
+  if (typeof type === "function") {
+    return pesoDoTexto((type as (p: unknown) => ReactNode)(props), procurado);
+  }
+  if (props.children === procurado) {
+    return Object.assign({}, ...[props.style ?? {}].flat()).fontWeight ?? 400;
+  }
+  return pesoDoTexto(props.children, procurado);
+}

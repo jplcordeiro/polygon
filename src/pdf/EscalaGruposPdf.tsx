@@ -51,6 +51,7 @@ const estilos = StyleSheet.create({
   },
   celulaVazia: { backgroundColor: COR.mist },
   grupos: {
+    fontWeight: 700,
     color: COR.ink,
     textAlign: "center",
     lineHeight: 1.12,
