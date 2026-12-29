@@ -94,7 +94,10 @@ async function analisar(documento: React.ReactElement) {
   const { renderToBuffer } = await import("@react-pdf/renderer");
   const buf = await renderToBuffer(documento as Parameters<typeof renderToBuffer>[0]);
   const bruto = buf.toString("latin1");
+  const [, largura, altura] = /\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/.exec(bruto) ?? [];
   return {
+    largura: Number(largura),
+    altura: Number(altura),
     paginas: (bruto.match(/\/Type\s*\/Page[^s]/g) ?? []).length,
     fontes: [
       ...new Set(
@@ -191,6 +194,35 @@ describe.each(MESES)("cada tabela é uma página só: %s", (_nome, mes) => {
   it.each(DENSIDADES)("grupos, %s", async (_d, porDia) => {
     expect((await gerarGrupos(grupos(mes, porDia))).paginas).toBe(1);
   }, 20000);
+});
+
+describe("a semana sai deitada", () => {
+  const umaPorDiaETresTardes = (d: number, g: number) =>
+    d === g ? 4 : [2, 4, 5].includes(d) ? 2 : 1;
+
+  it.each(MESES)("%s", async (_nome, mes) => {
+    const saidas = saidasDoMes(mes, umaPorDiaETresTardes).map((s) => ({
+      ...s,
+      local: s.periodo === "tarde" ? "Porta Clube Portuguesa" : "Salão do Reino",
+      observacao: null,
+    }));
+    const { largura, altura } = await gerarSemana(
+      escalaDaSemana(mes, saidas, TERRITORIOS, PUBLICADORES, "Levar convites"),
+    );
+    expect(largura).toBeGreaterThan(altura);
+  }, 20000);
+});
+
+describe("o dia dos grupos cabe numa linha só", () => {
+  it.each([1, 4, 5, 6])("com %i saídas lado a lado", async (quantas) => {
+    const { colunaUtilGrupos, ESPACO_DO_DIA } = await import("./estilo");
+    const e = grupos(AGOSTO, (d) => (d === 0 ? quantas : 0));
+    const texto = "Domingo\u00a030";
+    const largura =
+      (await larguraDaPalavraMaisLonga(texto, NEGRITO, e.tipografia.dia)) +
+      texto.length * ESPACO_DO_DIA;
+    expect(largura).toBeLessThan(colunaUtilGrupos(e.colunas));
+  });
 });
 
 describe("nenhuma palavra estoura a coluna", () => {

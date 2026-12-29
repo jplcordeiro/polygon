@@ -52,6 +52,12 @@ describe("EscalaGruposPdf", () => {
     expect(t).toContain("domingo 13");
   });
 
+  it("repete o dia em cada quadrado, para cada grupo ler a sua coluna sozinha", () => {
+    const t = saiu();
+    expect(t.filter((x) => x === "domingo 6")).toHaveLength(2);
+    expect(t.filter((x) => x === "domingo 13")).toHaveLength(2);
+  });
+
   it("fala em sábados quando os grupos saem no sábado", () => {
     const t = saiu(
       escalaDe({
@@ -90,7 +96,7 @@ describe("EscalaGruposPdf", () => {
       colunas: 2,
       dias: [{ data: "2026-12-13", dia: 13, saidas: [null, null] }],
     });
-    expect(saiu(so)).toEqual(["Saídas de campo · domingos", "Dezembro 2026", "domingo 13"]);
+    expect(saiu(so)).toEqual(["Saídas de campo · domingos", "Dezembro 2026", "domingo 13", "domingo 13"]);
   });
 
   it("só desenha os avisos quando há texto", () => {
