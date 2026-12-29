@@ -3,6 +3,8 @@ import { MONO, SANS } from "./fontes";
 
 export const MARGEM = 12;
 export const BORDA = 0.6;
+export const DIVISA_GRUPOS = 2;
+export const ESPACO_DO_DIA = 1;
 
 export const MATIZ = [
   "#f6eee1",
@@ -24,18 +26,23 @@ export const COR = {
   mist: "#eceff3",
 };
 
-export const LARGURA_SEMANA = 842;
+export const LARGURA_SEMANA = 1600;
 export const LARGURA_GRUPOS = 842;
 export const PADDING_SEMANA = 3;
 export const PADDING_GRUPOS = 6;
 
-function colunaUtil(largura: number, colunas: number, padding: number): number {
-  return (largura - 2 * MARGEM - BORDA) / colunas - BORDA - 2 * padding;
+function colunaUtil(
+  largura: number,
+  colunas: number,
+  padding: number,
+  borda: number,
+): number {
+  return (largura - 2 * MARGEM - borda) / colunas - borda - 2 * padding;
 }
 
-export const colunaUtilSemana = colunaUtil(LARGURA_SEMANA, 6, PADDING_SEMANA);
+export const colunaUtilSemana = colunaUtil(LARGURA_SEMANA, 6, PADDING_SEMANA, BORDA);
 export const colunaUtilGrupos = (colunas: number) =>
-  colunaUtil(LARGURA_GRUPOS, colunas, PADDING_GRUPOS);
+  colunaUtil(LARGURA_GRUPOS, colunas, PADDING_GRUPOS, DIVISA_GRUPOS);
 
 export function semLetraSozinha(texto: string): string {
   return texto.replace(/(^|\s)(\S{1,6}) (\S{1,2})$/, "$1$2\u00a0$3");
@@ -53,29 +60,9 @@ export const base = StyleSheet.create({
     color: COR.ink,
     padding: MARGEM,
   },
-  cabecalho: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    justifyContent: "space-between",
-    marginBottom: 8,
-  },
-  rotulo: {
-    fontSize: 12,
-    fontWeight: 600,
-    letterSpacing: 1.2,
-    color: COR.inkSoft,
-    textTransform: "uppercase",
-  },
-  mes: {
-    fontSize: 26,
-    fontWeight: 700,
-    color: COR.jwblue,
-    textTransform: "uppercase",
-  },
   periodo: {
     fontFamily: MONO,
     fontStyle: "normal",
-    fontSize: 10,
     letterSpacing: 0.5,
     color: COR.inkSoft,
     textTransform: "uppercase",
@@ -109,7 +96,6 @@ export const base = StyleSheet.create({
   },
   avisos: { flexDirection: "row", alignItems: "baseline", flex: 1 },
   avisosRotulo: {
-    fontSize: 11,
     fontWeight: 700,
     letterSpacing: 1,
     color: COR.inkSoft,
@@ -117,7 +103,6 @@ export const base = StyleSheet.create({
     marginRight: 6,
   },
   avisosTexto: {
-    fontSize: 13,
     color: COR.ink,
     flex: 1,
     textTransform: "uppercase",

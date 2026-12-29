@@ -29,6 +29,9 @@ export interface DiaEscala {
 }
 
 export interface Tipografia {
+  dia: number;
+  periodo: number;
+  aviso: number;
   local: number;
   dirigente: number;
   territorio: number;
@@ -60,16 +63,22 @@ export interface EscalaGrupos extends Cabecalho {
 }
 
 export const TIPO_SEMANA: Tipografia = {
-  local: 17,
-  dirigente: 14,
-  territorio: 13,
-  observacao: 12,
+  dia: 28,
+  periodo: 15,
+  aviso: 20,
+  local: 22,
+  dirigente: 18,
+  territorio: 17,
+  observacao: 16,
   letrasDoLocal: 40,
   letrasDoDirigente: 30,
 };
 
 export const TIPO_GRUPOS: Tipografia = {
   ...TIPO_SEMANA,
+  dia: 22,
+  periodo: 10,
+  aviso: 13,
   local: 24,
   dirigente: 18,
   territorio: 16,
@@ -84,6 +93,7 @@ function tipoDosGrupos(colunas: number): Tipografia {
     Math.floor((tamanho * COLUNAS_MEDIDAS * 2) / colunas) / 2;
   return {
     ...TIPO_GRUPOS,
+    dia: reduzir(TIPO_GRUPOS.dia),
     local: reduzir(TIPO_GRUPOS.local),
     dirigente: reduzir(TIPO_GRUPOS.dirigente),
     territorio: reduzir(TIPO_GRUPOS.territorio),
